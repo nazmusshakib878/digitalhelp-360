@@ -217,12 +217,13 @@ export function SiteHeader() {
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="xl:hidden bg-white border-t border-[#E2E8F0] px-4 py-3 flex flex-col gap-1">
+          <div className="xl:hidden bg-white dark:bg-[#112434] border-t border-[#E2E8F0] dark:border-[#1E3A50] px-4 py-3 flex flex-col gap-1 max-h-[75vh] overflow-y-auto">
             {[
               { href: "/", bn: "হোম", en: "Home" },
               { href: "/services", bn: "সকল সেবা", en: "All Services" },
               { href: "/jobs", bn: "চাকরি খুঁজুন", en: "Find Jobs" },
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
+              { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
               { href: "/admissions/xi-hsc", bn: "XI / HSC ভর্তি", en: "XI / HSC Admission" },
               ...uniLinks,
               { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },
@@ -235,13 +236,23 @@ export function SiteHeader() {
                 onClick={() => setMobileOpen(false)}
                 className={`px-3 py-2.5 rounded-[8px] text-[15px] font-bold ${
                   isActive(item.href)
-                    ? "bg-[#E6F5F2] text-[#008A78]"
-                    : "text-[#10283D]"
+                    ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
+                    : "text-[#10283D] dark:text-[#E2E8F0]"
                 }`}
               >
                 {lang === "bn" ? item.bn : item.en}
               </Link>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setLoginOpen(true);
+              }}
+              className="sm:hidden mt-2 bg-[#008A78] text-white font-bold text-[15px] min-h-[44px] rounded-[10px] cursor-pointer"
+            >
+              {lang === "bn" ? "লগইন করুন" : "Login"}
+            </button>
           </div>
         )}
       </header>
