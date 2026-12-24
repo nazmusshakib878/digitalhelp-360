@@ -256,55 +256,6 @@ export function SiteHeader() {
           </div>
         )}
       </header>
-
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E2E8F0] flex items-center justify-around py-1.5 px-2">
-        <Link
-          href="/"
-          className={`flex flex-col items-center justify-center min-h-[44px] px-2 text-[11px] font-bold ${
-            pathname === "/" ? "text-[#008A78]" : "text-[#64748B]"
-          }`}
-        >
-          <Home className="w-5 h-5 mb-0.5" />
-          <span>{lang === "bn" ? "হোম" : "Home"}</span>
-        </Link>
-        <Link
-          href="/jobs"
-          className={`flex flex-col items-center justify-center min-h-[44px] px-2 text-[11px] font-bold ${
-            isActive("/jobs") ? "text-[#008A78]" : "text-[#64748B]"
-          }`}
-        >
-          <Briefcase className="w-5 h-5 mb-0.5" />
-          <span>{lang === "bn" ? "চাকরি" : "Jobs"}</span>
-        </Link>
-        <Link
-          href="/bank-jobs"
-          className={`flex flex-col items-center justify-center min-h-[44px] px-2 text-[11px] font-bold ${
-            isActive("/bank-jobs") ? "text-[#008A78]" : "text-[#64748B]"
-          }`}
-        >
-          <Landmark className="w-5 h-5 mb-0.5" />
-          <span>{lang === "bn" ? "ব্যাংক" : "Bank"}</span>
-        </Link>
-        <Link
-          href="/admissions/xi-hsc"
-          className={`flex flex-col items-center justify-center min-h-[44px] px-2 text-[11px] font-bold ${
-            pathname.startsWith("/admissions") ? "text-[#008A78]" : "text-[#64748B]"
-          }`}
-        >
-          <GraduationCap className="w-5 h-5 mb-0.5" />
-          <span>{lang === "bn" ? "ভর্তি" : "Admission"}</span>
-        </Link>
-        <Link
-          href="/support"
-          className={`flex flex-col items-center justify-center min-h-[44px] px-2 text-[11px] font-bold ${
-            isActive("/support") ? "text-[#008A78]" : "text-[#64748B]"
-          }`}
-        >
-          <Headphones className="w-5 h-5 mb-0.5" />
-          <span>{lang === "bn" ? "সহায়তা" : "Support"}</span>
-        </Link>
-      </nav>
     </>
   );
 }
