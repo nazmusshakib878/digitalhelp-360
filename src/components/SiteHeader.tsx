@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Briefcase,
-  ChevronDown,
+  FileCheck2,
   GraduationCap,
   Headphones,
   Home,
@@ -14,7 +14,6 @@ import {
   Moon,
   Sparkles,
   Sun,
-  User,
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -54,18 +53,18 @@ export function SiteHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-white dark:bg-[#112434] border-b border-[#E2E8F0] dark:border-[#1E3A50] transition-colors">
-        <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-4 px-4 sm:px-6 py-3">
+        <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="bg-[#008A78] flex items-center justify-center p-2 rounded-[10px]">
+          <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
+            <div className="bg-[#008A78] flex items-center justify-center p-1.5 sm:p-2 rounded-[9px] shrink-0">
               <img
                 src="/assets/brand-icon.svg"
                 alt="Digital Help 360"
-                className="w-6 h-6"
+                className="w-5 h-5 sm:w-6 sm:h-6"
               />
             </div>
-            <div className="flex flex-col leading-tight">
-              <span className="font-[var(--font-inter)] font-bold text-[#09283C] dark:text-white text-[16px] sm:text-[18px]">
+            <div className="flex flex-col leading-tight min-w-0">
+              <span className="font-[var(--font-inter)] font-bold text-[#09283C] dark:text-white text-[15px] sm:text-[18px] truncate">
                 Digital Help 360
               </span>
               <span className="hidden sm:block font-[var(--font-inter)] font-medium text-[#64748B] dark:text-[#94A3B8] text-[10px]">
@@ -181,19 +180,19 @@ export function SiteHeader() {
           </nav>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle Day/Night Mode"
-              className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[10px] cursor-pointer hover:bg-[#E2E8F0]/60 dark:hover:bg-[#1E3A50] transition-colors"
+              className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] inline-flex items-center justify-center rounded-[10px] cursor-pointer hover:bg-[#E2E8F0]/60 dark:hover:bg-[#1E3A50] transition-colors"
             >
-              {theme === "dark" ? <Sun className="w-5 h-5 text-[#F59E0B]" /> : <Moon className="w-5 h-5" />}
+              {theme === "dark" ? <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-[#F59E0B]" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
             <button
               type="button"
               onClick={toggleLang}
-              className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[44px] px-3 rounded-[10px] whitespace-nowrap cursor-pointer hover:bg-[#E2E8F0]/60 dark:hover:bg-[#1E3A50] transition-colors"
+              className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[12px] sm:text-[13px] min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-[10px] whitespace-nowrap cursor-pointer hover:bg-[#E2E8F0]/60 dark:hover:bg-[#1E3A50] transition-colors"
             >
               {lang === "bn" ? "বাংলা / EN" : "EN / বাংলা"}
             </button>
@@ -208,7 +207,7 @@ export function SiteHeader() {
               type="button"
               onClick={() => setMobileOpen((p) => !p)}
               aria-label="Toggle Menu"
-              className="xl:hidden inline-flex items-center justify-center bg-[#F5F8FA] border border-[#E2E8F0] text-[#09283C] min-h-[44px] min-w-[44px] rounded-[10px] cursor-pointer"
+              className="xl:hidden inline-flex items-center justify-center bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] rounded-[10px] cursor-pointer"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -256,6 +255,38 @@ export function SiteHeader() {
           </div>
         )}
       </header>
+
+      {/* Compact Mobile Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#112434] border-t border-[#E2E8F0] dark:border-[#1E3A50] grid grid-cols-7 py-1 px-0.5">
+        {[
+          { href: "/", icon: Home, bn: "হোম", en: "Home" },
+          { href: "/jobs", icon: Briefcase, bn: "চাকরি", en: "Jobs" },
+          { href: "/bank-jobs", icon: Landmark, bn: "ব্যাংক", en: "Bank" },
+          { href: "/admissions/xi-hsc", icon: GraduationCap, bn: "ভর্তি", en: "Admit" },
+          { href: "/cv-maker", icon: FileCheck2, bn: "CV", en: "CV" },
+          { href: "/ai-assistant", icon: Sparkles, bn: "AI", en: "AI" },
+          { href: "/support", icon: Headphones, bn: "সহায়তা", en: "Help" },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = item.href === "/" ? pathname === "/" : isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center min-h-[44px] px-0.5 text-[10px] font-bold leading-tight ${
+                active
+                  ? "text-[#008A78] dark:text-[#20C8AB]"
+                  : "text-[#64748B] dark:text-[#94A3B8]"
+              }`}
+            >
+              <Icon className="w-4 h-4 mb-0.5 shrink-0" />
+              <span className="truncate max-w-full">
+                {lang === "bn" ? item.bn : item.en}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
     </>
   );
 }
