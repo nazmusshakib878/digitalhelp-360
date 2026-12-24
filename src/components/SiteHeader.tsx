@@ -53,7 +53,7 @@ export function SiteHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-white dark:bg-[#112434] border-b border-[#E2E8F0] dark:border-[#1E3A50] transition-colors">
-        <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3">
+        <div className="max-w-[1320px] mx-auto flex items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
             <div className="bg-[#008A78] flex items-center justify-center p-1.5 sm:p-2 rounded-[9px] shrink-0">
@@ -74,10 +74,10 @@ export function SiteHeader() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden xl:flex items-center gap-1">
+          <nav className="hidden xl:flex items-center gap-0.5">
             <Link
               href="/"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
+              className={`px-2 py-1.5 rounded-[8px] text-[13px] font-bold whitespace-nowrap transition-colors ${
                 isActive("/")
                   ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
                   : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
