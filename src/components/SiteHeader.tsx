@@ -65,10 +65,10 @@ export function SiteHeader() {
               />
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="font-[var(--font-inter)] font-bold text-[#09283C] dark:text-white text-[18px]">
+              <span className="font-[var(--font-inter)] font-bold text-[#09283C] dark:text-white text-[16px] sm:text-[18px]">
                 Digital Help 360
               </span>
-              <span className="font-[var(--font-inter)] font-medium text-[#64748B] dark:text-[#94A3B8] text-[10px]">
+              <span className="hidden sm:block font-[var(--font-inter)] font-medium text-[#64748B] dark:text-[#94A3B8] text-[10px]">
                 Your Trusted Digital Partner
               </span>
             </div>
