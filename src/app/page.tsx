@@ -1,69 +1,273 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Compass,
+  FileCheck2,
+  FileSpreadsheet,
+  Globe,
+  GraduationCap,
+  Landmark,
+  Layers,
+  MessageCircle,
+  Presentation,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import { SERVICES, ServiceAccent } from "@/data/services";
+
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  "career-job": Briefcase,
+  "bank-job": Landmark,
+  "cv-resume": FileCheck2,
+  "bdjobs-linkedin": UserCheck,
+  "xi-hsc": BookOpen,
+  "nu-admission": GraduationCap,
+  "public-private-uni": Building2,
+  "scholarship-abroad": Award,
+  "academic-research": Compass,
+  "thesis-data": FileSpreadsheet,
+  "assignment-ppt": Presentation,
+  "web-portfolio": Globe,
+  "domain-hosting": Server,
+  "general-digital": Layers,
+};
+
+const ACCENT_STYLES: Record<
+  ServiceAccent,
+  { badgeBg: string; iconColor: string; topBar: string; borderHover: string }
+> = {
+  teal: {
+    badgeBg: "bg-[#E6F5F2] dark:bg-[#0D3B36]",
+    iconColor: "text-[#008A78] dark:text-[#20C8AB]",
+    topBar: "bg-[#008A78]",
+    borderHover: "hover:border-[#008A78] dark:hover:border-[#20C8AB]",
+  },
+  blue: {
+    badgeBg: "bg-[#EFF6FF] dark:bg-[#172554]",
+    iconColor: "text-[#2563EB] dark:text-[#60A5FA]",
+    topBar: "bg-[#2563EB]",
+    borderHover: "hover:border-[#2563EB] dark:hover:border-[#60A5FA]",
+  },
+  purple: {
+    badgeBg: "bg-[#F5F3FF] dark:bg-[#2E1065]",
+    iconColor: "text-[#7C3AED] dark:text-[#A78BFA]",
+    topBar: "bg-[#7C3AED]",
+    borderHover: "hover:border-[#7C3AED] dark:hover:border-[#A78BFA]",
+  },
+  amber: {
+    badgeBg: "bg-[#FFFBEB] dark:bg-[#451A03]",
+    iconColor: "text-[#D97706] dark:text-[#FBBF24]",
+    topBar: "bg-[#D97706]",
+    borderHover: "hover:border-[#D97706] dark:hover:border-[#FBBF24]",
+  },
+  navy: {
+    badgeBg: "bg-[#F1F5F9] dark:bg-[#1E293B]",
+    iconColor: "text-[#09283C] dark:text-[#E2E8F0]",
+    topBar: "bg-[#09283C] dark:bg-[#64748B]",
+    borderHover: "hover:border-[#09283C] dark:hover:border-[#94A3B8]",
+  },
+};
+
+export default function HomePage() {
+  const { lang, openBooking } = useApp();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="w-full">
+      {/* Clean Service-First Hero */}
+      <section className="bg-white dark:bg-[#0F2131] border-b border-[#E2E8F0] dark:border-[#1E3A50] transition-colors">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-10 sm:py-14 flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="max-w-2xl flex flex-col gap-4">
+            <span className="inline-flex items-center gap-2 self-start bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB] font-bold text-[13px] px-3.5 py-1.5 rounded-[8px]">
+              <Sparkles className="w-4 h-4" />
+              {lang === "bn"
+                ? "বাংলাদেশের বিশ্বস্ত ডিজিটাল সেবা কেন্দ্র"
+                : "Trusted Digital Service Partner in Bangladesh"}
+            </span>
+            <h1 className="font-bold text-[#09283C] dark:text-white text-[30px] sm:text-[40px] leading-[1.25]">
+              {lang === "bn"
+                ? "চাকরি, ভর্তি ও ডিজিটাল সেবা"
+                : "Jobs, Admissions & Digital Services"}
+            </h1>
+            <p className="text-[#64748B] dark:text-[#CBD5E1] text-[16px] leading-[1.5]">
+              {lang === "bn"
+                ? "সহজ, দ্রুত ও নির্ভুল অনলাইন আবেদন সহায়তা।"
+                : "Simple, fast, and accurate online application assistance."}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Link
+                href="/jobs"
+                className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[15px] min-h-[46px] px-6 rounded-[10px] shadow-xs transition-colors"
+              >
+                <span>{lang === "bn" ? "চাকরি খুঁজুন" : "Find Jobs"}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  openBooking(
+                    lang === "bn"
+                      ? "ডিজিটাল সেবা আবেদন সহায়তা"
+                      : "Digital Service Assistance"
+                  )
+                }
+                className="inline-flex items-center gap-2 bg-[#09283C] dark:bg-[#1E3A50] hover:bg-[#10283D] dark:hover:bg-[#284B66] text-white font-bold text-[15px] min-h-[46px] px-6 rounded-[10px] cursor-pointer shadow-xs transition-colors"
+              >
+                <span>{lang === "bn" ? "আবেদন সহায়তা নিন" : "Get Apply Help"}</span>
+              </button>
+              <a
+                href="https://wa.me/8801926801880"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#162C40] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[46px] px-5 rounded-[10px] transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+                <span>01926801880</span>
+              </a>
+            </div>
+
+            {/* Trust Indicators */}
+            <div className="flex flex-wrap items-center gap-5 pt-3 text-[13px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+                {lang === "bn" ? "নির্ভুল আবেদন প্রক্রিয়া" : "Accurate Applications"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                {lang === "bn" ? "তথ্যের সম্পূর্ণ নিরাপত্তা" : "Data Privacy"}
+              </span>
+            </div>
+          </div>
+
+          {/* Trending / Featured Advertisement Banner */}
+          <div className="w-full lg:w-[440px] bg-gradient-to-br from-[#09283C] to-[#005B4F] text-white rounded-[18px] p-6 flex flex-col justify-between gap-4 shrink-0 shadow-md border border-[#1E3A50]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 bg-[#20C8AB]/20 text-[#20C8AB] border border-[#20C8AB]/40 font-bold text-[12px] px-3 py-1 rounded-full">
+                <Sparkles className="w-3.5 h-3.5" />
+                {lang === "bn" ? "চলমান ট্রেন্ডিং আবেদন" : "TRENDING NOW"}
+              </span>
+              <span className="text-[12px] font-bold text-[#FBBF24]">
+                {lang === "bn" ? "ভর্তি ২০২৬–২৭" : "Admission 2026–27"}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <h2 className="font-bold text-[22px] leading-[1.3]">
+                {lang === "bn"
+                  ? "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি"
+                  : "NU Honours Admission"}
+              </h2>
+              <p className="text-[#CBD5E1] text-[14px]">
+                {lang === "bn"
+                  ? "কলেজ চয়েস ও অনলাইন আবেদন চলছে"
+                  : "College choice & online form open"}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  openBooking(
+                    lang === "bn"
+                      ? "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি আবেদন সহায়তা"
+                      : "National University Honours Admission Help"
+                  )
+                }
+                className="flex-1 bg-[#20C8AB] hover:bg-[#19B297] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer transition-colors"
+              >
+                {lang === "bn" ? "আবেদন সহায়তা নিন" : "Get Apply Help"}
+              </button>
+              <Link
+                href="/admissions/national-university"
+                className="inline-flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] transition-colors"
+              >
+                <span>{lang === "bn" ? "বিস্তারিত" : "Details"}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </section>
+
+      {/* All 14 Service Categories */}
+      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
+          <div>
+            <span className="font-[var(--font-inter)] font-bold text-[#008A78] dark:text-[#20C8AB] text-[12px] uppercase tracking-wider">
+              OUR SERVICES
+            </span>
+            <h2 className="font-bold text-[#09283C] dark:text-white text-[26px] sm:text-[32px] mt-1">
+              {lang === "bn" ? "আমাদের সকল সেবাসমূহ" : "All Digital Services"}
+            </h2>
+          </div>
+          <Link
+            href="/services"
+            className="inline-flex items-center gap-1.5 text-[#008A78] dark:text-[#20C8AB] font-bold text-[15px] hover:underline"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <span>{lang === "bn" ? "সব সেবা একসাথে দেখুন" : "View all services"}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
-      </main>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {SERVICES.map((service) => {
+            const Icon = ICON_MAP[service.id] || Layers;
+            const style = ACCENT_STYLES[service.accent];
+            return (
+              <article
+                key={service.id}
+                className={`bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] ${style.borderHover} rounded-[14px] overflow-hidden flex flex-col justify-between shadow-xs transition-all hover:shadow-md`}
+              >
+                <div className={`h-1 w-full ${style.topBar}`} />
+                <div className="p-5 flex flex-col justify-between gap-4 flex-1">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`${style.badgeBg} ${style.iconColor} size-11 rounded-[10px] flex items-center justify-center shrink-0`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="font-bold text-[#09283C] dark:text-white text-[16px] leading-[1.35]">
+                      {lang === "bn" ? service.titleBn : service.titleEn}
+                    </h3>
+                  </div>
+
+                  <div>
+                    {service.actionType === "link" ? (
+                      <Link
+                        href={service.href}
+                        className="inline-flex items-center justify-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[40px] px-4 rounded-[10px] transition-colors w-full"
+                      >
+                        <span>{lang === "bn" ? "বিস্তারিত" : "Explore"}</span>
+                        <ArrowRight className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openBooking(lang === "bn" ? service.titleBn : service.titleEn)
+                        }
+                        className="inline-flex items-center justify-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[40px] px-4 rounded-[10px] cursor-pointer transition-colors w-full"
+                      >
+                        <span>{lang === "bn" ? "সহায়তা নিন" : "Get Help"}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
