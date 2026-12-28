@@ -41,6 +41,7 @@ commit real values.
 | `TELEGRAM_CHAT_ID`              | Optional  | Owner Telegram chat id (bot-ke message diye getUpdates theke nin). |
 | `WHATABOT_API_KEY`              | Optional  | **Secret.** Whatabot key: new website order ele owner-er WhatsApp-e notification jabe. Setup niche dekhen. |
 | `WHATABOT_PHONE`                | Optional  | Owner WhatsApp number with country code (default `8801926801880`). |
+| `PINGWA_API_KEY`                | Optional  | **Secret.** Pingwa key (free 30 msgs/month, official Meta Cloud API): new website order ele owner-er WhatsApp-e notification jabe. Setup niche dekhen. |
 | `CALLMEBOT_API_KEY`             | Optional  | **Secret.** Free CallMeBot key: new website order ele owner-er WhatsApp-e notification jabe. Setup niche dekhen. |
 | `CALLMEBOT_PHONE`               | Optional  | Owner WhatsApp number with country code (default `8801926801880`). |
 | `SUPABASE_DOCUMENTS_BUCKET`     | Optional  | Private storage bucket for order documents. Defaults to `customer-documents` (created by `frontend/supabase/schema.sql`). |
@@ -173,3 +174,11 @@ dekhabe kon channel chalu ache.
 Key na thakle notification hobe na, kintu order ager motoi save hobe.
 WhatsApp message third-party service (Whatabot/CallMeBot) hoye owner-er
 nijer WhatsApp-e jay; Telegram message Telegram Bot API diye jay.
+
+### Pingwa WhatsApp notification (free 30 msgs/month)
+
+1. WhatsApp-e **+48 697 317 731** number-e message pathan: `join compare-callmebot`
+2. Bot reply-te API key dibe (key chat-e kauke pathaben na).
+3. Vercel Production env-e `PINGWA_API_KEY` bosan, redeploy.
+4. Free tier-e mashe 30 ta notification; er beshi order hole baki gula admin-ei dekhte hobe.
+

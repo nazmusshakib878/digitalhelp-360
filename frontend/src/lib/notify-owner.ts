@@ -3,7 +3,9 @@
 //  1. Telegram Bot API (free, reliable) — TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID
 //  2. Whatabot WhatsApp API — WHATABOT_API_KEY
 //     (https://whatabot.io/get-started/ — POST RequestSendMessage, max 200 chars)
-//  3. CallMeBot WhatsApp personal-use API — CALLMEBOT_API_KEY
+//  3. Pingwa WhatsApp (official Meta Cloud API, free 30 msgs/month) — PINGWA_API_KEY
+//     (https://pingwa.dev — POST /v1/notify, Bearer key)
+//  4. CallMeBot WhatsApp personal-use API — CALLMEBOT_API_KEY
 //     (https://www.callmebot.com/blog/free-api-whatsapp-messages/)
 // Keys/tokens are secrets: server env only, never in code. Messages go only
 // to the owner; keep them minimal (no documents / sensitive fields).
@@ -26,6 +28,7 @@ type Env = Record<string, string | undefined>;
 export type NotificationChannel =
   | "Telegram"
   | "Whatabot WhatsApp"
+  | "Pingwa WhatsApp"
   | "CallMeBot WhatsApp";
 
 /** Names of configured channels only — never secret values. */
@@ -37,6 +40,7 @@ export function configuredNotificationChannels(
     channels.push("Telegram");
   }
   if (env.WHATABOT_API_KEY?.trim()) channels.push("Whatabot WhatsApp");
+  if (env.PINGWA_API_KEY?.trim()) channels.push("Pingwa WhatsApp");
   if (env.CALLMEBOT_API_KEY?.trim()) channels.push("CallMeBot WhatsApp");
   return channels;
 }
@@ -48,7 +52,9 @@ export function notificationConfigured(env: Env = process.env): boolean {
 /** Back-compat: true when any WhatsApp channel is configured. */
 export function whatsappNotificationConfigured(env: Env = process.env): boolean {
   return Boolean(
-    env.WHATABOT_API_KEY?.trim() || env.CALLMEBOT_API_KEY?.trim()
+    env.WHATABOT_API_KEY?.trim() ||
+      env.PINGWA_API_KEY?.trim() ||
+      env.CALLMEBOT_API_KEY?.trim()
   );
 }
 
@@ -123,6 +129,29 @@ export function buildWhatabotRequest(
   };
 }
 
+
+/** Pingwa: POST https://pingwa.dev/v1/notify, Bearer key, JSON { text }.
+ *  Free tier 30 messages/month via official Meta WhatsApp Cloud API. */
+export function buildPingwaRequest(
+  order: OwnerNotificationOrder,
+  env: Env = process.env
+): ProviderRequest | null {
+  const apiKey = env.PINGWA_API_KEY?.trim();
+  if (!apiKey) return null;
+  return {
+    url: "https://pingwa.dev/v1/notify",
+    init: {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ text: buildOwnerNotificationMessage(order) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    },
+  };
+}
+
 /** Telegram Bot API: POST https://api.telegram.org/bot<token>/sendMessage */
 export function buildTelegramRequest(
   order: OwnerNotificationOrder,
@@ -175,6 +204,7 @@ export async function notifyOwnerNewOrder(
   const attempts: Promise<boolean>[] = [
     sendOne("Telegram", buildTelegramRequest(order, env), fetchFn),
     sendOne("Whatabot WhatsApp", buildWhatabotRequest(order, env), fetchFn),
+    sendOne("Pingwa WhatsApp", buildPingwaRequest(order, env), fetchFn),
     sendOne(
       "CallMeBot WhatsApp",
       callMeBotUrl

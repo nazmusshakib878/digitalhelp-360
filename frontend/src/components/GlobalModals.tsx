@@ -91,19 +91,28 @@ export function GlobalModals() {
   const bn = lang === "bn";
 
   const [bookForm, setBookForm] = useState({ name: "", phone: "", note: "" });
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [successRef, setSuccessRef] = useState<string | null>(null);
+  const [fallbackUrl, setFallbackUrl] = useState("");
+  const [prevBookingTitle, setPrevBookingTitle] = useState(bookingTitle);
+  if (bookingTitle !== prevBookingTitle) {
+    setPrevBookingTitle(bookingTitle);
+    setFormError(""); setSuccessRef(null); setFallbackUrl(""); setSubmitting(false);
+  }
   const [loginPhone, setLoginPhone] = useState("");
   const bookingDialogRef = useDialogA11y(Boolean(bookingTitle), closeBooking);
   const loginDialogRef = useDialogA11y(loginOpen, () => setLoginOpen(false));
 
   const labelClass = "block font-bold text-[#10283D] dark:text-white text-[14px] mb-1.5";
   const fieldClass =
-    "w-full border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px]";
+    "w-full border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[16px]";
 
   return (
     <>
       <div aria-live="polite" role="status" className="pointer-events-none">
         {toast && (
-          <div className="fixed bottom-20 md:bottom-5 right-5 z-50 bg-[#09283C] text-white text-[14px] font-bold px-4 py-3 rounded-[10px] shadow-lg max-w-[90vw]">
+          <div className="fixed bottom-20 md:bottom-5 right-5 z-[70] bg-[#09283C] text-white text-[14px] font-bold px-4 py-3 rounded-[10px] shadow-lg max-w-[90vw]">
             {toast}
           </div>
         )}
@@ -111,7 +120,7 @@ export function GlobalModals() {
 
       {bookingTitle && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={closeBooking}
         >
           <div
@@ -119,25 +128,28 @@ export function GlobalModals() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="booking-dialog-title"
-            className="bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[16px] max-w-[460px] w-full p-6 shadow-xl"
+            className="bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[16px] max-w-[460px] w-full p-5 sm:p-6 shadow-xl max-h-[92dvh] overflow-y-auto my-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                if (submitting) return;
+                setFormError(""); setFallbackUrl("");
                 const phone = normalizeBdPhone(bookForm.phone);
                 if (bookForm.name.trim().length < 2) {
-                  showToast(bn ? "সঠিক নাম দিন" : "Please enter your name");
+                  setFormError(bn ? "সঠিক নাম দিন" : "Please enter your name");
                   return;
                 }
                 if (!phone) {
-                  showToast(
+                  setFormError(
                     bn
                       ? "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)"
                       : "Enter a valid Bangladeshi mobile number (01XXXXXXXXX)"
                   );
                   return;
                 }
+                setSubmitting(true);
                 let reference: string | null = null;
                 let saved = true;
                 try {
@@ -164,11 +176,13 @@ export function GlobalModals() {
                         : null;
                 } catch (err) {
                   if (err instanceof Error && err.message !== "Request failed") {
-                    showToast(err.message);
+                    setSubmitting(false);
+                    setFormError(err.message);
                     return;
                   }
                   saved = false;
                 }
+                setSubmitting(false);
                 const entryId = reference || `wa-${Date.now()}`;
                 storeMyRequest({
                   id: entryId,
@@ -184,31 +198,21 @@ export function GlobalModals() {
                   whatsappSent: !saved,
                 });
                 if (!saved) {
-                  window.open(
-                    whatsappLink(
-                      orderWhatsAppMessageBn({
-                        reference: reference || undefined,
-                        service: bookingTitle,
-                        name: bookForm.name.trim(),
-                        phone,
-                        note: bookForm.note.trim(),
-                      })
-                    ),
-                    "_blank",
-                    "noopener,noreferrer"
-                  );
+                  // Mobile browsers block window.open after await; show a
+                  // tappable WhatsApp button inside the modal instead.
+                  setFallbackUrl(whatsappLink(orderWhatsAppMessageBn({
+                    reference: reference || undefined,
+                    service: bookingTitle,
+                    name: bookForm.name.trim(),
+                    phone,
+                    note: bookForm.note.trim(),
+                  })));
+                  setFormError(bn ? "অনুরোধ সংরক্ষণ করা যায়নি। নিচের WhatsApp বাটনে চাপ দিয়ে পাঠান।" : "Could not save. Tap the WhatsApp button below to send it.");
+                  return;
                 }
-                closeBooking();
+                setSuccessRef(reference || "");
                 setBookForm({ name: "", phone: "", note: "" });
-                showToast(
-                  saved
-                    ? bn
-                      ? "আপনার অনুরোধ জমা হয়েছে!"
-                      : "Your request has been submitted!"
-                    : bn
-                      ? "WhatsApp খুলেছে — Send চাপলেই অনুরোধটি পৌঁছে যাবে।"
-                      : "WhatsApp opened — press Send and your request reaches us."
-                );
+                showToast(bn ? "আপনার অনুরোধ জমা হয়েছে!" : "Your request has been submitted!");
               }}
               className="flex flex-col gap-3.5"
             >
@@ -278,12 +282,27 @@ export function GlobalModals() {
                   className="w-full border border-[#E2E8F0] rounded-[10px] p-3 text-[15px]"
                 />
               </div>
+              {formError && (
+                <p role="alert" className="text-[14px] font-bold text-red-600 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-[10px] px-3 py-2.5">{formError}</p>
+              )}
+              {fallbackUrl && (
+                <a href={fallbackUrl} target="_blank" rel="noopener noreferrer" className="text-center bg-[#25D366] text-white font-bold text-[15px] min-h-[48px] leading-[48px] rounded-[10px]">WhatsApp-এ পাঠান</a>
+              )}
+              {successRef !== null ? (
+                <div role="status" className="text-center bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-[10px] px-3 py-3">
+                  <p className="font-bold text-emerald-700 dark:text-emerald-300">{bn ? "✅ আপনার অনুরোধ জমা হয়েছে!" : "✅ Your request has been submitted!"}</p>
+                  {successRef && <p className="text-[14px] mt-1">{bn ? "রেফারেন্স:" : "Reference:"} <b>{successRef}</b></p>}
+                  <button type="button" onClick={closeBooking} className="mt-3 w-full bg-[#008A78] text-white font-bold min-h-[48px] rounded-[10px] cursor-pointer">{bn ? "ঠিক আছে" : "OK"}</button>
+                </div>
+              ) : (
               <button
                 type="submit"
-                className="bg-[#008A78] text-white font-bold text-[15px] min-h-[44px] rounded-[10px] cursor-pointer hover:bg-[#007364]"
+                disabled={submitting}
+                className="bg-[#008A78] text-white font-bold text-[16px] min-h-[52px] rounded-[10px] cursor-pointer hover:bg-[#007364] disabled:opacity-60 disabled:cursor-wait"
               >
-                {bn ? "অনুরোধ পাঠান" : "Submit Request"}
+                {submitting ? (bn ? "পাঠানো হচ্ছে..." : "Sending...") : (bn ? "অনুরোধ পাঠান" : "Submit Request")}
               </button>
+              )}
             </form>
           </div>
         </div>
@@ -291,7 +310,7 @@ export function GlobalModals() {
 
       {loginOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={() => setLoginOpen(false)}
         >
           <div
