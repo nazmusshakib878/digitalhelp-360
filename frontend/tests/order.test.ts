@@ -36,9 +36,7 @@ test("each highlight service has its own information fields", () => {
   assert.ok(keys("cv-resume").includes("targetJob"));
   assert.ok(keys("cv-resume").includes("education"));
   assert.ok(keys("bdjobs-account").includes("accountContact"));
-  assert.ok(keys("bdjobs-account").includes("targetCategory"));
   assert.ok(keys("linkedin-profile").includes("profileUrl"));
-  assert.ok(keys("linkedin-profile").includes("targetRole"));
   assert.ok(keys("nu-admission").includes("sscInfo"));
   assert.ok(keys("nu-admission").includes("hscInfo"));
   assert.ok(keys("nu-admission").includes("collegeChoices"));
@@ -245,4 +243,9 @@ test("password-like fields are never accepted or stored", () => {
     assert.deepEqual(Object.keys(result.value.extraFields), ["profileUrl"]);
     assert.ok(!JSON.stringify(result.value).includes("secret123"));
   }
+});
+
+test("LinkedIn/Bdjobs forms are minimal (username only, owner contacts)", () => {
+  assert.deepEqual(fieldsForService("linkedin-profile").map((f) => f.key), ["profileUrl"]);
+  assert.deepEqual(fieldsForService("bdjobs-account").map((f) => f.key), ["accountContact"]);
 });
