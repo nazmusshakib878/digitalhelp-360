@@ -69,10 +69,10 @@ test("delivery date, work text and total amount are required", () => {
   );
 });
 
-test("whatsapp optional but must be valid BD if given", () => {
+test("whatsapp required and must be valid BD", () => {
   assert.equal(
     validateManualOrderPayload({ ...validBody, whatsapp: "" }).ok,
-    true
+    false
   );
   assert.equal(
     validateManualOrderPayload({ ...validBody, whatsapp: "abc" }).ok,
@@ -112,7 +112,8 @@ test("public order payload cannot set source or accounting fields", () => {
   const result = validateOrderPayload(
     {
       name: "Public Customer",
-      phone: "01712345678",
+      phone: "01712345987",
+      whatsapp: "01712345987",
       serviceId: "cv-resume",
       source: "facebook",
       totalAmount: 9999,

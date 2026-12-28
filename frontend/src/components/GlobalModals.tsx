@@ -90,7 +90,8 @@ export function GlobalModals() {
   } = useApp();
   const bn = lang === "bn";
 
-  const [bookForm, setBookForm] = useState({ name: "", phone: "", note: "" });
+  const [bookForm, setBookForm] = useState({ name: "", phone: "", whatsapp: "", note: "", website: "" });
+  const [formStartedAt, setFormStartedAt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successRef, setSuccessRef] = useState<string | null>(null);
@@ -132,6 +133,9 @@ export function GlobalModals() {
             onClick={(e) => e.stopPropagation()}
           >
             <form
+              onChange={() => {
+                if (!formStartedAt) setFormStartedAt(Date.now());
+              }}
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (submitting) return;
@@ -149,6 +153,15 @@ export function GlobalModals() {
                   );
                   return;
                 }
+                const whatsapp = normalizeBdPhone(bookForm.whatsapp);
+                if (!whatsapp) {
+                  setFormError(
+                    bn
+                      ? "WhatsApp নম্বর অবশ্যই দিতে হবে (01XXXXXXXXX)"
+                      : "WhatsApp number is required (01XXXXXXXXX)"
+                  );
+                  return;
+                }
                 setSubmitting(true);
                 let reference: string | null = null;
                 let saved = true;
@@ -159,8 +172,11 @@ export function GlobalModals() {
                     body: JSON.stringify({
                       name: bookForm.name.trim(),
                       phone,
+                      whatsapp,
                       service: bookingTitle,
                       note: bookForm.note.trim(),
+                      website: bookForm.website,
+                      formStartedAt,
                     }),
                   });
                   const data = await res.json().catch(() => null);
@@ -211,7 +227,7 @@ export function GlobalModals() {
                   return;
                 }
                 setSuccessRef(reference || "");
-                setBookForm({ name: "", phone: "", note: "" });
+                setBookForm({ name: "", phone: "", whatsapp: "", note: "", website: "" });
                 showToast(bn ? "আপনার অনুরোধ জমা হয়েছে!" : "Your request has been submitted!");
               }}
               className="flex flex-col gap-3.5"
@@ -267,6 +283,31 @@ export function GlobalModals() {
                   className={fieldClass}
                 />
               </div>
+              <div>
+                <label htmlFor="booking-whatsapp" className={labelClass}>
+                  {bn ? "WhatsApp নম্বর *" : "WhatsApp Number *"}
+                </label>
+                <input
+                  id="booking-whatsapp"
+                  required
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="01XXXXXXXXX"
+                  value={bookForm.whatsapp}
+                  onChange={(e) => setBookForm({ ...bookForm, whatsapp: e.target.value })}
+                  className={fieldClass}
+                />
+              </div>
+              <input
+                type="text"
+                name="website"
+                value={bookForm.website}
+                onChange={(e) => setBookForm({ ...bookForm, website: e.target.value })}
+                className="hidden"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+              />
               <div>
                 <label htmlFor="booking-note" className={labelClass}>
                   {bn ? "বিস্তারিত (ঐচ্ছিক)" : "Additional note (optional)"}

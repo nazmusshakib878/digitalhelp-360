@@ -54,8 +54,8 @@ test("validateOrderPayload accepts a structured highlight order", () => {
       serviceId: "bdjobs-account",
       service: "Bdjobs অ্যাকাউন্ট আপডেট",
       name: "Test User",
-      phone: "+8801712345678",
-      whatsapp: "01712345678",
+      phone: "+8801712345987",
+      whatsapp: "01712345987",
       email: "user@example.com",
       note: "please update",
       deadline: "3 days",
@@ -70,7 +70,7 @@ test("validateOrderPayload accepts a structured highlight order", () => {
   );
   assert.equal(result.ok, true);
   if (result.ok) {
-    assert.equal(result.value.phone, "01712345678");
+    assert.equal(result.value.phone, "01712345987");
     assert.equal(result.value.extraFields.accountContact, "user@example.com");
     assert.equal(result.value.extraFields.password, undefined);
     assert.equal(result.value.extraFields.hacker, undefined);
@@ -79,14 +79,14 @@ test("validateOrderPayload accepts a structured highlight order", () => {
 
 test("validateOrderPayload stays backward compatible with the lead form", () => {
   const result = validateOrderPayload(
-    { name: "Lead User", phone: "01812345678", service: "Some Service", note: "hi" },
+    { name: "Lead User", phone: "01812345987", whatsapp: "01812345987", service: "Some Service", note: "hi" },
     KNOWN
   );
   assert.equal(result.ok, true);
 });
 
 test("validateOrderPayload rejects bad phone, email, service and oversize fields", () => {
-  const base = { serviceId: "cv-resume", name: "Test User", phone: "01712345678" };
+  const base = { serviceId: "cv-resume", name: "Test User", phone: "01712345987", whatsapp: "01712345987" };
   assert.equal(validateOrderPayload({ ...base, phone: "123" }, KNOWN).ok, false);
   assert.equal(validateOrderPayload({ ...base, name: "x" }, KNOWN).ok, false);
   assert.equal(
@@ -149,7 +149,7 @@ test("upload pathname + document refs are restricted", () => {
 test("order with only name, mobile and service succeeds (info optional)", () => {
   for (const serviceId of ["linkedin-profile", "bdjobs-account", "cv-resume", "nu-admission"]) {
     const result = validateOrderPayload(
-      { name: "Test User", phone: "01926801880", serviceId, extraFields: {} },
+      { name: "Test User", phone: "01926801880", whatsapp: "01926801880", serviceId, extraFields: {} },
       KNOWN
     );
     assert.equal(result.ok, true, serviceId);
@@ -232,6 +232,7 @@ test("password-like fields are never accepted or stored", () => {
     {
       name: "Test User",
       phone: "01926801880",
+      whatsapp: "01926801880",
       serviceId: "linkedin-profile",
       password: "secret123",
       extraFields: { profileUrl: "linkedin.com/in/test", password: "secret123", linkedinPassword: "x" },
@@ -248,4 +249,14 @@ test("password-like fields are never accepted or stored", () => {
 test("LinkedIn/Bdjobs forms are minimal (username only, owner contacts)", () => {
   assert.deepEqual(fieldsForService("linkedin-profile").map((f) => f.key), ["profileUrl"]);
   assert.deepEqual(fieldsForService("bdjobs-account").map((f) => f.key), ["accountContact"]);
+});
+
+test("whatsapp required and fake name/number blocked", () => {
+  const ok = { name: "Rahim Uddin", phone: "01712345987", whatsapp: "01712345987", serviceId: "cv-resume" };
+  assert.equal(validateOrderPayload(ok, KNOWN).ok, true);
+  assert.equal(validateOrderPayload({ ...ok, whatsapp: "" }, KNOWN).ok, false);
+  assert.equal(validateOrderPayload({ ...ok, name: "test" }, KNOWN).ok, false);
+  assert.equal(validateOrderPayload({ ...ok, name: "abc" }, KNOWN).ok, false);
+  assert.equal(validateOrderPayload({ ...ok, whatsapp: "01711111111" }, KNOWN).ok, false);
+  assert.equal(validateOrderPayload({ ...ok, phone: "01712345678" }, KNOWN).ok, false);
 });

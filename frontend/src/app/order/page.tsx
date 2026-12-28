@@ -88,6 +88,8 @@ function OrderForm() {
   const [files, setFiles] = useState<File[]>([]);
   const [uploadProgress, setUploadProgress] = useState<Record<number, number>>({});
   const [dragOver, setDragOver] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const formStartedAtRef = useRef(0);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -114,6 +116,7 @@ function OrderForm() {
   // Draft text only — files are never persisted in the browser.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    formStartedAtRef.current = Date.now();
     let next: Draft = { ...EMPTY_DRAFT };
     try {
       const savedDraft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
@@ -207,11 +210,11 @@ function OrderForm() {
       );
       return;
     }
-    if (draft.whatsapp.trim() && !normalizeBdPhone(draft.whatsapp)) {
+    if (!normalizeBdPhone(draft.whatsapp)) {
       setError(
         bn
-          ? "WhatsApp নম্বরটি সঠিক নয় (01XXXXXXXXX)"
-          : "WhatsApp number is not valid (01XXXXXXXXX)"
+          ? "WhatsApp নম্বর অবশ্যই দিতে হবে — সঠিক নম্বর দিন (01XXXXXXXXX)"
+          : "WhatsApp number is required — enter a valid number (01XXXXXXXXX)"
       );
       return;
     }
@@ -233,6 +236,8 @@ function OrderForm() {
         note: draft.note.trim(),
         deadline: draft.deadline.trim(),
         extraFields: draft.extra,
+        website: honeypot,
+        formStartedAt: formStartedAtRef.current,
       };
       // Files upload browser -> private Blob directly (25 MB/file,
       // 100 MB total), bypassing the serverless body limit. Order then
@@ -730,10 +735,11 @@ function OrderForm() {
             </div>
             <div>
               <label htmlFor="order-whatsapp" className={labelClass}>
-                {bn ? "WhatsApp নম্বর (ঐচ্ছিক)" : "WhatsApp number (optional)"}
+                {bn ? "WhatsApp নম্বর *" : "WhatsApp number *"}
               </label>
               <input
                 id="order-whatsapp"
+                required
                 type="tel"
                 placeholder="01XXXXXXXXX"
                 value={draft.whatsapp}
@@ -959,6 +965,16 @@ function OrderForm() {
           </p>
         </section>
 
+        <input
+          type="text"
+          name="website"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+          className="hidden"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+        />
         {error && (
           <p
             role="alert"
