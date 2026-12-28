@@ -152,3 +152,17 @@ test("all providers failing still never throws, returns false", async () => {
   );
   assert.equal(ok, false);
 });
+
+test("Pingwa request: bearer key, text body, no-op without env", async () => {
+  const { buildPingwaRequest } = await import("../src/lib/notify-owner.ts");
+  assert.equal(buildPingwaRequest(order, {}), null);
+  const req = buildPingwaRequest(order, { PINGWA_API_KEY: "pkey" });
+  assert.equal(req?.url, "https://pingwa.dev/v1/notify");
+  assert.equal((req?.init.headers as Record<string,string>).Authorization, "Bearer pkey");
+  assert.match(String(req?.init.body), /Notun order/);
+  assert.deepEqual(configuredNotificationChannels({ PINGWA_API_KEY: "pkey" }), ["Pingwa WhatsApp"]);
+  assert.equal(whatsappNotificationConfigured({ PINGWA_API_KEY: "pkey" }), true);
+  // failure isolation: pingwa fetch throws, notify still resolves false, never throws
+  const ok = await notifyOwnerNewOrder(order, async () => { throw new Error("down"); }, { PINGWA_API_KEY: "pkey" });
+  assert.equal(ok, false);
+});

@@ -966,7 +966,7 @@ export default function AdminPanelPage() {
       >
         {notificationChannels.length > 0
           ? `Order notification chalu ache (${notificationChannels.join(", ")}) — notun website order ele sathe sathe message jabe.`
-          : "Order notification setup baki ache — Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID) ba Whatabot WhatsApp (WHATABOT_API_KEY) ba CallMeBot (CALLMEBOT_API_KEY) Vercel env-e bosale notun order ele sathe sathe message jabe. Setup: README dekhen."}
+          : "Order notification setup baki ache — Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID) ba Pingwa WhatsApp (PINGWA_API_KEY) ba Whatabot WhatsApp (WHATABOT_API_KEY) ba CallMeBot (CALLMEBOT_API_KEY) Vercel env-e bosale notun order ele sathe sathe message jabe. Setup: README dekhen."}
       </div>
       {!storageUnavailable && !documentStorage && (
         <div className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] rounded-[12px] p-4 text-[14px] font-bold">
