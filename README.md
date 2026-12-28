@@ -37,7 +37,11 @@ commit real values.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional  | Public anon key; row-level security restricts what it can access.       |
 | `GEMINI_API_KEY`                | Optional  | Enables the AI assistant (`/api/ai`). Without it the assistant is unavailable. |
 | `GEMINI_MODEL`                  | Optional  | Overrides the Gemini model used by `/api/ai`.                            |
-| `CALLMEBOT_API_KEY`             | Optional  | **Secret.** Free CallMeBot key: new website order ele owner-er WhatsApp-e sathe sathe notification jabe. Setup niche dekhen. |
+| `TELEGRAM_BOT_TOKEN`            | Optional  | **Secret.** Free Telegram bot token: new website order ele owner-er Telegram-e sathe sathe notification jabe. Setup niche dekhen. |
+| `TELEGRAM_CHAT_ID`              | Optional  | Owner Telegram chat id (bot-ke message diye getUpdates theke nin). |
+| `WHATABOT_API_KEY`              | Optional  | **Secret.** Whatabot key: new website order ele owner-er WhatsApp-e notification jabe. Setup niche dekhen. |
+| `WHATABOT_PHONE`                | Optional  | Owner WhatsApp number with country code (default `8801926801880`). |
+| `CALLMEBOT_API_KEY`             | Optional  | **Secret.** Free CallMeBot key: new website order ele owner-er WhatsApp-e notification jabe. Setup niche dekhen. |
 | `CALLMEBOT_PHONE`               | Optional  | Owner WhatsApp number with country code (default `8801926801880`). |
 | `SUPABASE_DOCUMENTS_BUCKET`     | Optional  | Private storage bucket for order documents. Defaults to `customer-documents` (created by `frontend/supabase/schema.sql`). |
 
@@ -128,20 +132,44 @@ admin credentials are frontend-only — and see `backend/README.md`.
   public policies: only the server (service role) can access them, so
   customer names/phone numbers are never publicly readable.
 
-### Free WhatsApp notification on new order (CallMeBot)
+### Free instant notification on new order (Telegram / WhatsApp)
 
-Notun website order save holei owner-er WhatsApp-e sathe sathe message
-pathanor free bebostha (CallMeBot personal-use API,
-https://www.callmebot.com/blog/free-api-whatsapp-messages/):
+Notun website order save holei owner-ke sathe sathe message pathanor
+bebostha. Jekono ekta ba sob provider set kora jabe; prottekta alada
+vabe try hobe, ekta fail holeo order save hobe. Sob key/token secret —
+code/chat-e na, sudhu Vercel env-e (Production) bosiye redeploy korun.
+Message-e sudhu service, customer naam, phone/WhatsApp, reference ar
+admin link thake — document ba sensitive field jay na. Admin page-e
+dekhabe kon channel chalu ache.
 
-1. CallMeBot bot number **+34 694 242 562** phone-er contacts-e save korun.
-2. Oi number-e WhatsApp-e message pathan: `I allow callmebot to send me messages`
-3. Bot reply-te ekta **APIKEY** dibe. Seta secret — code/chat-e na,
-   Vercel env-e `CALLMEBOT_API_KEY` hishebe bosan (Production), tarpor redeploy.
-4. Chaile `CALLMEBOT_PHONE`-e nijer number (country code soho) bosan;
-   na bosale default owner number `8801926801880` use hobe.
+**1. Telegram (free, sobcheye reliable — age eta korun)**
+
+1. Telegram-e **@BotFather**-ke `/newbot` diye bot banan, bot token nin.
+2. Nijer bot-ke ekta message pathan (Start chap din).
+3. Browser-e `https://api.telegram.org/bot<TOKEN>/getUpdates` khule
+   `chat.id` number-ta nin.
+4. Vercel env-e `TELEGRAM_BOT_TOKEN` ar `TELEGRAM_CHAT_ID` bosan,
+   redeploy korun.
+
+**2. Whatabot WhatsApp**
+
+1. Whatabot number **+54 9 11 3270-4925** contacts-e save korun
+   (official: https://whatabot.io/get-started/).
+2. Oi number-e WhatsApp-e pathan: `I allow whatabot to send me messages`
+3. Bot reply-te API key dibe. Vercel env-e `WHATABOT_API_KEY` bosan
+   (chaile `WHATABOT_PHONE`-e nijer number, na hole default
+   `8801926801880`), redeploy korun.
+4. Note: Whatabot-e message pack/subscription thakte pare — bot-ke
+   `Remaining messages` likhe baki message check kore nin.
+
+**3. CallMeBot WhatsApp (bot full thakle koyekdin por abar try)**
+
+1. CallMeBot bot number **+34 694 242 562** contacts-e save korun.
+2. WhatsApp-e pathan: `I allow callmebot to send me messages`
+3. Bot APIKEY dile Vercel env-e `CALLMEBOT_API_KEY` bosan, redeploy.
+   Bot "full" bolle notun bot number-er jonno koyekdin por
+   https://www.callmebot.com/blog/free-api-whatsapp-messages/ check korun.
 
 Key na thakle notification hobe na, kintu order ager motoi save hobe.
-Message-e sudhu service, customer naam, phone/WhatsApp, reference ar
-admin link thake — document ba sensitive field jay na. Note: message-ti
-CallMeBot third-party service hoye owner-er nijer WhatsApp-e jay.
+WhatsApp message third-party service (Whatabot/CallMeBot) hoye owner-er
+nijer WhatsApp-e jay; Telegram message Telegram Bot API diye jay.

@@ -157,7 +157,7 @@ export default function HomePage() {
 
       {/* Highlighted 4 services */}
       <section className="max-w-[1240px] mx-auto px-4 sm:px-6 pt-12">
-        <h2 className="font-bold text-[#09283C] dark:text-white text-[26px] sm:text-[32px] mb-6">
+        <h2 className="font-bold text-[#09283C] dark:text-white text-[22px] leading-snug sm:text-[32px] mb-4 sm:mb-6 break-words">
           {bn ? "সবচেয়ে বেশি চাওয়া ৪টি সেবা" : "Our 4 Most Wanted Services"}
         </h2>
         <HighlightCards variant="home" />
