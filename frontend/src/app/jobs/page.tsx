@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
+  Info,
   Briefcase,
   Mic,
   Search,
@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { SAMPLE_JOBS, type Job } from "@/data/jobs";
+import { JOB_CIRCULARS, type Job } from "@/data/jobs";
 import {
   daysUntilDeadline,
   deadlineWindow,
@@ -24,11 +24,10 @@ import {
 } from "@/lib/job-search";
 
 const CATEGORIES = [
-  { key: "all", bn: "সব চাকরি", en: "All Jobs" },
+  { key: "all", bn: "সব সার্কুলার", en: "All Circulars" },
   { key: "government", bn: "সরকারি", en: "Government" },
   { key: "private", bn: "বেসরকারি", en: "Private" },
-  { key: "bank", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
-  { key: "featured", bn: "ফিচার্ড", en: "Featured" },
+  { key: "bank", bn: "ব্যাংক সার্কুলার", en: "Bank Circulars" },
   { key: "recent", bn: "সাম্প্রতিক", en: "Recent" },
   { key: "saved", bn: "সংরক্ষিত", en: "Saved" },
 ] as const;
@@ -42,13 +41,12 @@ const TYPE_OPTIONS = [
 const QUAL_OPTIONS = [
   { value: "স্নাতক", bn: "স্নাতক", en: "Bachelor" },
   { value: "HSC", bn: "HSC", en: "HSC" },
+  { value: "SSC", bn: "SSC", en: "SSC" },
   { value: "ডিপ্লোমা", bn: "ডিপ্লোমা", en: "Diploma" },
 ];
 const LOCATION_OPTIONS = [
   { value: "ঢাকা", bn: "ঢাকা", en: "Dhaka" },
-  { value: "রাজশাহী", bn: "রাজশাহী", en: "Rajshahi" },
-  { value: "খুলনা", bn: "খুলনা", en: "Khulna" },
-  { value: "রিমোট", bn: "রিমোট", en: "Remote" },
+  { value: "সারা দেশ", bn: "সারা দেশ", en: "Anywhere in Bangladesh" },
 ];
 const EXPERIENCE_OPTIONS = [
   { value: "নতুনদের জন্য", bn: "নতুনদের জন্য", en: "Entry level" },
@@ -111,11 +109,11 @@ export default function JobsPage() {
 
   const now = useMemo(() => new Date(), []);
   const recentIds = useMemo(
-    () => recentJobIds(SAMPLE_JOBS.filter((j) => !isExpired(j, now))),
+    () => recentJobIds(JOB_CIRCULARS.filter((j) => !isExpired(j, now))),
     [now]
   );
   const expiredCount = useMemo(
-    () => SAMPLE_JOBS.filter((j) => isExpired(j, now)).length,
+    () => JOB_CIRCULARS.filter((j) => isExpired(j, now)).length,
     [now]
   );
 
@@ -154,14 +152,13 @@ export default function JobsPage() {
     selectedExperiences.length > 0;
 
   const filteredJobs = useMemo(() => {
-    const list = SAMPLE_JOBS.filter((job) => {
+    const list = JOB_CIRCULARS.filter((job) => {
       const expired = isExpired(job, now);
       if (expired && !showExpired) return false;
       if (!matchesJob(job, searchQuery)) return false;
       if (selectedCategory === "government" && job.category !== "সরকারি") return false;
       if (selectedCategory === "private" && job.category !== "বেসরকারি") return false;
       if (selectedCategory === "bank" && job.category !== "ব্যাংক") return false;
-      if (selectedCategory === "featured" && job.status !== "featured") return false;
       if (selectedCategory === "recent" && !recentIds.has(job.id)) return false;
       if (selectedCategory === "saved" && !savedJobIds.includes(job.id)) return false;
       if (selectedTypes.length > 0 && !selectedTypes.includes(job.category))
@@ -196,7 +193,7 @@ export default function JobsPage() {
   const runAiSearch = () => {
     const query = aiQuery.trim();
     if (!query) return;
-    const open = SAMPLE_JOBS.filter((j) => !isExpired(j, now));
+    const open = JOB_CIRCULARS.filter((j) => !isExpired(j, now));
     const exact = open.filter((j) => matchesJob(j, query));
     setSearchInput(query);
     setSearchQuery(query);
@@ -204,8 +201,8 @@ export default function JobsPage() {
       setAiSuggestions(exact.slice(0, 3));
       setAiMessage(
         bn
-          ? `আপনার খোঁজের সাথে মিলেছে এমন ${toBengaliDigits(exact.length)}টি নমুনা তালিকা নিচে দেখানো হচ্ছে`
-          : `Showing ${exact.length} sample listing(s) matching your search below`
+          ? `আপনার খোঁজের সাথে মিলেছে এমন ${toBengaliDigits(exact.length)}টি সার্কুলার নিচে দেখানো হচ্ছে`
+          : `Showing ${exact.length} circular(s) matching your search below`
       );
     } else {
       const partial = suggestJobs(open, query).slice(0, 3);
@@ -213,11 +210,11 @@ export default function JobsPage() {
       setAiMessage(
         partial.length > 0
           ? bn
-            ? "ঠিক এই খোঁজে কোনো নমুনা তালিকা মেলেনি। কাছাকাছি কিছু নমুনা সাজেশন দেওয়া হলো"
-            : "No sample listing matches that search exactly. Here are the closest sample suggestions"
+            ? "ঠিক এই খোঁজে কোনো সার্কুলার মেলেনি। কাছাকাছি কিছু সাজেশন দেওয়া হলো"
+            : "No circular matches that search exactly. Here are the closest suggestions"
           : bn
-            ? "এই খোঁজে কোনো নমুনা তালিকা মেলেনি। যেমন: bank job, Dhaka বা ঢাকায় আইটি চাকরি লিখে দেখুন"
-            : "No sample listing matches that search. Try: bank job, Dhaka, or entry level IT"
+            ? "এই খোঁজে কোনো সার্কুলার মেলেনি। যেমন: bank job, Dhaka বা সরকারি চাকরি লিখে দেখুন"
+            : "No circular matches that search. Try: bank job, Dhaka, or government circular"
       );
     }
   };
@@ -342,17 +339,17 @@ export default function JobsPage() {
             <Briefcase className="w-5 h-5" />
           </div>
           <span className="font-[var(--font-inter)] font-bold text-[#008A78] text-[12px] uppercase tracking-wider">
-            OPPORTUNITY FINDER / JOBS
+            JOB CIRCULARS
           </span>
         </div>
         <div>
           <h1 className="font-bold text-[#09283C] text-[30px] sm:text-[36px]">
-            {bn ? "চাকরি খুঁজুন" : "Find Jobs"}
+            {bn ? "চাকরির সার্কুলার" : "Job Circular"}
           </h1>
           <p className="text-[#64748B] text-[16px] mt-1">
             {bn
-              ? "সরকারি, বেসরকারি ও ব্যাংক চাকরির নমুনা তালিকা দেখুন। প্রয়োজন হলে আবেদন সহায়তা নিন"
-              : "Browse sample government, private, and bank job listings. Get application assistance when needed"}
+              ? "সরকারি, বেসরকারি ও ব্যাংকের চলমান সার্কুলার দেখুন। প্রয়োজন হলে আবেদন সহায়তা নিন"
+              : "Browse current government, private, and bank job circulars. Get application assistance when needed"}
           </p>
         </div>
 
@@ -372,7 +369,7 @@ export default function JobsPage() {
                 setSearchInput(e.target.value);
                 setSearchQuery(e.target.value);
               }}
-              aria-label={bn ? "চাকরি খুঁজুন" : "Search jobs"}
+              aria-label={bn ? "সার্কুলার খুঁজুন" : "Search circulars"}
               placeholder={
                 bn
                   ? "পদ, প্রতিষ্ঠান, স্থান বা দক্ষতা দিয়ে খুঁজুন (যেমন: bank job, Dhaka)"
@@ -475,12 +472,12 @@ export default function JobsPage() {
         ))}
       </div>
 
-      <div className="bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 rounded-[10px] flex items-center gap-2.5">
-        <AlertTriangle className="w-5 h-5 text-[#D97706] shrink-0" />
-        <p className="text-[#92400E] text-[14px] font-medium">
+      <div className="bg-[#E6F5F2] border border-[#BFE8DF] px-4 py-3 rounded-[10px] flex items-center gap-2.5">
+        <Info className="w-5 h-5 text-[#008A78] shrink-0" />
+        <p className="text-[#065F54] text-[14px] font-medium">
           {bn
-            ? "সব বিজ্ঞপ্তি ডেমো/নমুনা; কোনো নমুনাকে বাস্তব সুযোগ হিসেবে ব্যবহার করবেন না"
-            : "All listings are demos/samples; do not treat any sample as a real opportunity"}
+            ? "শেষ তারিখ অফিসিয়াল সার্কুলার অনুযায়ী; আবেদনের আগে অফিসিয়াল লিংকে যাচাই করুন। সর্বশেষ আপডেট: ২৮ ডিসেম্বর ২০২৬"
+            : "Deadlines follow the official circular; check the official link before applying. Last updated: 28 December 2026"}
         </p>
       </div>
 
@@ -547,8 +544,8 @@ export default function JobsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-[#09283C] text-[20px]">
               {bn
-                ? `${toBengaliDigits(filteredJobs.length)}টি নমুনা সুযোগ`
-                : `${filteredJobs.length} Sample Opportunities`}
+                ? `${toBengaliDigits(filteredJobs.length)}টি সার্কুলার`
+                : `${filteredJobs.length} Circulars`}
             </h2>
             <div className="flex items-center gap-2">
               <label htmlFor="job-sort" className="text-[13px] font-bold text-[#64748B]">
@@ -569,13 +566,13 @@ export default function JobsPage() {
           {filteredJobs.length === 0 ? (
             <div className="bg-white border border-[#E2E8F0] rounded-[14px] p-8 flex flex-col items-center gap-3 text-center">
               <p className="font-bold text-[#09283C] text-[18px]">
-                {bn ? "কোনো নমুনা তালিকা মেলেনি" : "No sample listings match"}
+                {bn ? "কোনো সার্কুলার মেলেনি" : "No circulars match"}
               </p>
               <p className="text-[#64748B] text-[14px]">
                 {selectedCategory === "saved"
                   ? bn
-                    ? "এখনো কোনো চাকরি সংরক্ষণ করা হয়নি, অথবা সংরক্ষিতগুলোর মেয়াদ শেষ"
-                    : "You have not saved any jobs yet, or your saved listings have closed"
+                    ? "এখনো কোনো সার্কুলার সংরক্ষণ করা হয়নি, অথবা সংরক্ষিতগুলোর মেয়াদ শেষ"
+                    : "You have not saved any circulars yet, or your saved circulars have closed"
                   : bn
                     ? "খোঁজ বা ফিল্টার বদলে দেখুন, অথবা সব পরিষ্কার করে আবার শুরু করুন"
                     : "Try a different search or filter, or clear everything and start again"}
@@ -594,7 +591,6 @@ export default function JobsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredJobs.map((job) => {
                 const expired = isExpired(job, now);
-                const isFeatured = job.status === "featured" && !expired;
                 const window_ = deadlineWindow(job, now);
                 const days = daysUntilDeadline(job, now);
                 return (
@@ -603,9 +599,7 @@ export default function JobsPage() {
                     className={`bg-white border rounded-[14px] p-5 flex flex-col gap-3 shadow-xs ${
                       expired
                         ? "border-[#FECACA] opacity-80"
-                        : isFeatured
-                          ? "border-[#20C8AB]"
-                          : "border-[#E2E8F0]"
+                        : "border-[#E2E8F0]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -613,29 +607,20 @@ export default function JobsPage() {
                         {bn ? job.category : job.categoryEn}
                       </span>
                       <div className="flex items-center gap-1.5">
-                        <span className="bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] font-bold text-[11px] px-2 py-1 rounded-[6px]">
-                          {bn ? "নমুনা তালিকা" : "Sample listing"}
-                        </span>
                         <span
                           className={`font-bold text-[11px] px-2.5 py-1 rounded-[6px] ${
                             expired
                               ? "bg-[#FEF2F2] text-[#DC2626]"
-                              : isFeatured
-                                ? "bg-[#E6F5F2] text-[#008A78]"
-                                : "bg-[#F5F8FA] text-[#64748B]"
+                              : "bg-[#E6F5F2] text-[#008A78]"
                           }`}
                         >
                           {expired
                             ? bn
                               ? "মেয়াদ শেষ — বন্ধ"
                               : "Closed"
-                            : isFeatured
-                              ? bn
-                                ? "ফিচার্ড"
-                                : "Featured"
-                              : bn
-                                ? "সক্রিয়"
-                                : "Active"}
+                            : bn
+                              ? "আবেদন চলছে"
+                              : "Open"}
                         </span>
                       </div>
                     </div>
@@ -655,6 +640,11 @@ export default function JobsPage() {
                     <p className="text-[#10283D] text-[14px]">
                       {bn ? job.qualification : job.qualificationEn}
                     </p>
+                    {(bn ? job.vacancy : job.vacancyEn) && (
+                      <p className="text-[#64748B] text-[14px] font-bold">
+                        {bn ? `শূন্যপদ: ${job.vacancy}` : `Vacancy: ${job.vacancyEn}`}
+                      </p>
+                    )}
                     <p className={`font-bold text-[14px] ${expired ? "text-[#DC2626]" : "text-[#008A78]"}`}>
                       {formatDeadline(job, lang)}
                       {" · "}
@@ -667,6 +657,14 @@ export default function JobsPage() {
                     </p>
 
                     <div className="flex flex-wrap gap-2.5 mt-auto pt-2">
+                      <a
+                        href={job.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center bg-[#09283C] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] hover:bg-[#10283D]"
+                      >
+                        {bn ? "সার্কুলার দেখুন" : "View circular"}
+                      </a>
                       <button
                         type="button"
                         onClick={() => openDetail(job)}
@@ -681,8 +679,8 @@ export default function JobsPage() {
                           onClick={() =>
                             openBooking(
                               bn
-                                ? `${job.title} — আবেদন সহায়তা`
-                                : `${job.titleEn} — Application help`
+                                ? `${job.organization} — ${job.title} আবেদন সহায়তা`
+                                : `${job.organizationEn} — ${job.titleEn} application help`
                             )
                           }
                           className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
@@ -725,12 +723,12 @@ export default function JobsPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2.5 rounded-[10px] flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
-              <p className="text-[#92400E] text-[13px] font-medium">
+            <div className="bg-[#E6F5F2] border border-[#BFE8DF] px-3 py-2.5 rounded-[10px] flex items-start gap-2">
+              <Info className="w-4 h-4 text-[#008A78] shrink-0 mt-0.5" />
+              <p className="text-[#065F54] text-[13px] font-medium">
                 {bn
-                  ? "এটি একটি ডেমো/নমুনা বিজ্ঞপ্তি — বাস্তব চাকরি নয়। আবেদনের আগে মূল বিজ্ঞপ্তি যাচাই করুন"
-                  : "This is a demo/sample listing — not a real vacancy. Verify the original circular before applying"}
+                  ? "আবেদনের আগে অফিসিয়াল সার্কুলারে যোগ্যতা ও শেষ তারিখ যাচাই করুন"
+                  : "Check eligibility and deadline in the official circular before applying"}
               </p>
             </div>
             <dl className="flex flex-col gap-2 text-[14px]">
@@ -741,6 +739,7 @@ export default function JobsPage() {
                 [bn ? "স্থান" : "Location", bn ? detailJob.location : detailJob.locationEn],
                 [bn ? "যোগ্যতা" : "Qualification", bn ? detailJob.qualification : detailJob.qualificationEn],
                 [bn ? "অভিজ্ঞতা" : "Experience", bn ? detailJob.experience : detailJob.experienceEn],
+                ...(detailJob.vacancy ? [[bn ? "শূন্যপদ" : "Vacancy", bn ? detailJob.vacancy : detailJob.vacancyEn ?? detailJob.vacancy]] : []),
                 [
                   bn ? "শেষ তারিখ" : "Deadline",
                   `${formatDeadline(detailJob, lang)} · ${
@@ -756,8 +755,8 @@ export default function JobsPage() {
                       ? "মেয়াদ শেষ — বন্ধ"
                       : "Closed"
                     : bn
-                      ? "সক্রিয় (নমুনা)"
-                      : "Active (sample)",
+                      ? "আবেদন চলছে"
+                      : "Open",
                 ],
               ].map(([label, value]) => (
                 <div key={label} className="flex gap-2">
@@ -767,6 +766,14 @@ export default function JobsPage() {
               ))}
             </dl>
             <div className="flex flex-wrap gap-2.5 pt-1">
+              <a
+                href={detailJob.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center bg-[#09283C] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] hover:bg-[#10283D]"
+              >
+                {bn ? "অফিসিয়াল সার্কুলার" : "Official circular"}
+              </a>
               {saveButton(detailJob, isExpired(detailJob, now))}
               {!isExpired(detailJob, now) && (
                 <button
@@ -775,8 +782,8 @@ export default function JobsPage() {
                     closeDetail();
                     openBooking(
                       bn
-                        ? `${detailJob.title} — আবেদন সহায়তা`
-                        : `${detailJob.titleEn} — Application help`
+                        ? `${detailJob.organization} — ${detailJob.title} আবেদন সহায়তা`
+                        : `${detailJob.organizationEn} — ${detailJob.titleEn} application help`
                     );
                   }}
                   className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"

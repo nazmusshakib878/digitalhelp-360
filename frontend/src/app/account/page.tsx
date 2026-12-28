@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { HighlightCards } from "@/components/HighlightCards";
-import { SAMPLE_JOBS } from "@/data/jobs";
+import { JOB_CIRCULARS } from "@/data/jobs";
 import { isExpired, parseDeadline } from "@/lib/job-search";
 import { isValidBdPhone, normalizeBdPhone } from "@/lib/phone";
 import {
@@ -152,7 +152,7 @@ export default function AccountPage() {
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  const savedJobs = SAMPLE_JOBS.filter((job) => savedJobIds.includes(job.id));
+  const savedJobs = JOB_CIRCULARS.filter((job) => savedJobIds.includes(job.id));
   const now = new Date();
   const orderDocs = orders.flatMap((order) =>
     (order.documents ?? []).map((doc) => ({ ...doc, order }))
@@ -834,13 +834,13 @@ export default function AccountPage() {
       <section className={cardClass} aria-labelledby="saved-jobs-heading">
         <h2 id="saved-jobs-heading" className={headingClass}>
           <Bookmark className="w-5 h-5 text-[#008A78] dark:text-[#20C8AB]" />
-          {bn ? "সংরক্ষিত চাকরি" : "Saved Jobs"}
+          {bn ? "সংরক্ষিত সার্কুলার" : "Saved Circulars"}
         </h2>
         {savedJobs.length === 0 ? (
           <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
-            {bn ? "এখনো কোনো চাকরি সংরক্ষণ করা হয়নি। " : "No jobs saved yet. "}
+            {bn ? এখনো কোনো সার্কুলার সংরক্ষণ করা হয়নি। " : "No circulars saved yet. "}
             <Link href="/jobs" className="font-bold text-[#008A78] dark:text-[#20C8AB] underline">
-              {bn ? "চাকরির নমুনা তালিকা দেখুন" : "Browse sample job listings"}
+              {bn ? "চাকরির সার্কুলার দেখুন" : "Browse job circulars"}
             </Link>
           </p>
         ) : (
@@ -856,9 +856,6 @@ export default function AccountPage() {
                   <div>
                     <p className="font-bold text-[#09283C] dark:text-white text-[15px]">
                       {bn ? job.title : job.titleEn}
-                      <span className="ml-2 bg-[#FFFBEB] dark:bg-[#451A03] text-[#92400E] dark:text-[#FBBF24] border border-[#FDE68A] dark:border-[#92400E] font-bold text-[11px] px-2 py-0.5 rounded-[6px]">
-                        {bn ? "নমুনা" : "Sample"}
-                      </span>
                       {expired && (
                         <span className="ml-2 bg-[#FEF2F2] dark:bg-[#450A0A] text-[#DC2626] dark:text-[#FCA5A5] font-bold text-[11px] px-2 py-0.5 rounded-[6px]">
                           {bn ? "মেয়াদ শেষ — বন্ধ" : "Closed"}

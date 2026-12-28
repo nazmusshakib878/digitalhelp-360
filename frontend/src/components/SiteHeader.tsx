@@ -101,7 +101,7 @@ export function SiteHeader() {
             {[
               { href: "/", bn: "হোম", en: "Home" },
               { href: "/services", bn: "সেবা", en: "Services" },
-              { href: "/jobs", bn: "চাকরি", en: "Jobs" },
+              { href: "/jobs", bn: "চাকরির সার্কুলার", en: "Job Circular" },
               { href: "/admissions/xi-hsc", bn: "XI / HSC ভর্তি", en: "XI / HSC" },
             ].map((item) => (
               <Link
@@ -244,7 +244,7 @@ export function SiteHeader() {
             {[
               { href: "/", bn: "হোম", en: "Home" },
               { href: "/services", bn: "সকল সেবা", en: "All Services" },
-              { href: "/jobs", bn: "চাকরি খুঁজুন", en: "Find Jobs" },
+              { href: "/jobs", bn: "চাকরির সার্কুলার", en: "Job Circular" },
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
               { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
               { href: "/order", bn: "অর্ডার করুন", en: "Order" },
@@ -285,7 +285,7 @@ export function SiteHeader() {
       <nav aria-label={lang === "bn" ? "নিচের নেভিগেশন" : "Bottom navigation"} className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#112434] border-t border-[#E2E8F0] dark:border-[#1E3A50] grid grid-cols-7 py-1 px-0.5">
         {[
           { href: "/", icon: Home, bn: "হোম", en: "Home" },
-          { href: "/jobs", icon: Briefcase, bn: "চাকরি", en: "Jobs" },
+          { href: "/jobs", icon: Briefcase, bn: "সার্কুলার", en: "Circular" },
           { href: "/bank-jobs", icon: Landmark, bn: "ব্যাংক", en: "Bank" },
           { href: "/admissions/xi-hsc", icon: GraduationCap, bn: "ভর্তি", en: "Admit" },
           { href: "/cv-maker", icon: FileCheck2, bn: "CV", en: "CV" },
