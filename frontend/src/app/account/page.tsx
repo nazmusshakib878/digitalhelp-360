@@ -838,7 +838,7 @@ export default function AccountPage() {
         </h2>
         {savedJobs.length === 0 ? (
           <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
-            {bn ? এখনো কোনো সার্কুলার সংরক্ষণ করা হয়নি। " : "No circulars saved yet. "}
+            {bn ? "এখনো কোনো সার্কুলার সংরক্ষণ করা হয়নি। " : "No circulars saved yet. "}
             <Link href="/jobs" className="font-bold text-[#008A78] dark:text-[#20C8AB] underline">
               {bn ? "চাকরির সার্কুলার দেখুন" : "Browse job circulars"}
             </Link>
