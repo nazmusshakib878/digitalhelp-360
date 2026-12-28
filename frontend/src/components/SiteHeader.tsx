@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Briefcase,
   FileCheck2,
@@ -10,6 +10,7 @@ import {
   Headphones,
   Home,
   Landmark,
+  ChevronDown,
   Menu,
   Moon,
   Sparkles,
@@ -23,6 +24,25 @@ export function SiteHeader() {
   const { lang, toggleLang, theme, toggleTheme, setLoginOpen } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [uniDropdownOpen, setUniDropdownOpen] = useState(false);
+  const uniDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!uniDropdownOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!uniDropdownRef.current?.contains(e.target as Node)) {
+        setUniDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUniDropdownOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [uniDropdownOpen]);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -67,116 +87,109 @@ export function SiteHeader() {
               <span className="font-[var(--font-inter)] font-bold text-[#09283C] dark:text-white text-[15px] sm:text-[18px] truncate">
                 Digital Help 360
               </span>
-              <span className="hidden sm:block font-[var(--font-inter)] font-medium text-[#64748B] dark:text-[#94A3B8] text-[10px]">
+              <span className="hidden sm:block font-[var(--font-inter)] font-medium text-[#475569] dark:text-[#CBD5E1] text-[10px]">
                 Your Trusted Digital Partner
               </span>
             </div>
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden xl:flex items-center gap-0.5">
-            <Link
-              href="/"
-              className={`px-2 py-1.5 rounded-[8px] text-[13px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "হোম" : "Home"}
-            </Link>
-            <Link
-              href="/jobs"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/jobs")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "চাকরি খুঁজুন" : "Find Jobs"}
-            </Link>
-            <Link
-              href="/admissions/xi-hsc"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/admissions/xi-hsc")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "XI / HSC ভর্তি" : "XI / HSC Admission"}
-            </Link>
+          <nav
+            aria-label={lang === "bn" ? "প্রধান নেভিগেশন" : "Main navigation"}
+            className="hidden xl:flex items-center gap-0.5"
+          >
+            {[
+              { href: "/", bn: "হোম", en: "Home" },
+              { href: "/services", bn: "সেবা", en: "Services" },
+              { href: "/jobs", bn: "চাকরি", en: "Jobs" },
+              { href: "/admissions/xi-hsc", bn: "XI / HSC ভর্তি", en: "XI / HSC" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={`px-2.5 py-2 rounded-[8px] text-[13px] font-bold whitespace-nowrap transition-colors ${
+                  isActive(item.href)
+                    ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#007364] dark:text-[#20C8AB]"
+                    : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
+                }`}
+              >
+                {lang === "bn" ? item.bn : item.en}
+              </Link>
+            ))}
 
-            <Link
-              href="/admissions/national-university"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/admissions/national-university")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "জাতীয় বিশ্ববিদ্যালয়" : "National Univ."}
-            </Link>
-            <Link
-              href="/admissions/public-university"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/admissions/public-university")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "পাবলিক বিশ্ববিদ্যালয়" : "Public Univ."}
-            </Link>
+            {/* University & scholarship dropdown (incl. private university) */}
+            <div ref={uniDropdownRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setUniDropdownOpen((open) => !open)}
+                aria-haspopup="true"
+                aria-expanded={uniDropdownOpen}
+                aria-controls="uni-dropdown-menu"
+                className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-[8px] text-[13px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                  pathname.startsWith("/admissions/") &&
+                  pathname !== "/admissions/xi-hsc"
+                    ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#007364] dark:text-[#20C8AB]"
+                    : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
+                }`}
+              >
+                {lang === "bn" ? "বিশ্ববিদ্যালয় ও বৃত্তি" : "University & Scholarship"}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`w-3.5 h-3.5 transition-transform ${uniDropdownOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              {uniDropdownOpen && (
+                <div
+                  id="uni-dropdown-menu"
+                  role="menu"
+                  aria-label={
+                    lang === "bn"
+                      ? "বিশ্ববিদ্যালয় ও বৃত্তি"
+                      : "University and scholarship"
+                  }
+                  className="absolute left-0 top-full mt-1.5 z-50 min-w-[240px] bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[12px] shadow-lg p-1.5 flex flex-col"
+                >
+                  {uniLinks.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      role="menuitem"
+                      aria-current={isActive(item.href) ? "page" : undefined}
+                      onClick={() => setUniDropdownOpen(false)}
+                      className={`px-3 py-2.5 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
+                        isActive(item.href)
+                          ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#007364] dark:text-[#20C8AB]"
+                          : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
+                      }`}
+                    >
+                      {lang === "bn" ? item.bn : item.en}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
 
-            <Link
-              href="/bank-jobs"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/bank-jobs")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "ব্যাংক চাকরি" : "Bank Jobs"}
-            </Link>
-            <Link
-              href="/cv-maker"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/cv-maker")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "CV তৈরি" : "CV Maker"}
-            </Link>
-            <Link
-              href="/ai-assistant"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/ai-assistant")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "AI সহকারী" : "AI Assistant"}
-            </Link>
-            <Link
-              href="/account"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/account")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "আমার অ্যাকাউন্ট" : "My Account"}
-            </Link>
-            <Link
-              href="/support"
-              className={`px-3 py-2 rounded-[8px] text-[14px] font-bold whitespace-nowrap transition-colors ${
-                isActive("/support")
-                  ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
-              }`}
-            >
-              {lang === "bn" ? "সহায়তা" : "Support"}
-            </Link>
+            {[
+              { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
+              { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
+              { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },
+              { href: "/account", bn: "অ্যাকাউন্ট", en: "Account" },
+              { href: "/support", bn: "সহায়তা", en: "Support" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={`px-2.5 py-2 rounded-[8px] text-[13px] font-bold whitespace-nowrap transition-colors ${
+                  isActive(item.href)
+                    ? "bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#007364] dark:text-[#20C8AB]"
+                    : "text-[#10283D] dark:text-[#E2E8F0] hover:bg-[#F5F8FA] dark:hover:bg-[#1E3A50]"
+                }`}
+              >
+                {lang === "bn" ? item.bn : item.en}
+              </Link>
+            ))}
           </nav>
 
           {/* Right Actions */}
@@ -184,14 +197,15 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Toggle Day/Night Mode"
-              className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] inline-flex items-center justify-center rounded-[10px] cursor-pointer hover:bg-[#E2E8F0]/60 dark:hover:bg-[#1E3A50] transition-colors"
+              aria-label={lang === "bn" ? "দিন/রাত মোড বদলান" : "Toggle day/night mode"}
+              className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[10px] cursor-pointer hover:bg-[#E2E8F0]/60 dark:hover:bg-[#1E3A50] transition-colors"
             >
               {theme === "dark" ? <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-[#F59E0B]" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
             <button
               type="button"
               onClick={toggleLang}
+              aria-label={lang === "bn" ? "Switch language to English" : "ভাষা বাংলায় বদলান"}
               className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[12px] sm:text-[13px] min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-[10px] whitespace-nowrap cursor-pointer hover:bg-[#E2E8F0]/60 dark:hover:bg-[#1E3A50] transition-colors"
             >
               {lang === "bn" ? "বাংলা / EN" : "EN / বাংলা"}
@@ -206,8 +220,17 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => setMobileOpen((p) => !p)}
-              aria-label="Toggle Menu"
-              className="xl:hidden inline-flex items-center justify-center bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] rounded-[10px] cursor-pointer"
+              aria-label={
+                mobileOpen
+                  ? lang === "bn"
+                    ? "মেনু বন্ধ করুন"
+                    : "Close menu"
+                  : lang === "bn"
+                    ? "মেনু খুলুন"
+                    : "Open menu"
+              }
+              aria-expanded={mobileOpen}
+              className="xl:hidden inline-flex items-center justify-center bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white min-h-[44px] min-w-[44px] rounded-[10px] cursor-pointer"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -216,7 +239,7 @@ export function SiteHeader() {
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="xl:hidden bg-white dark:bg-[#112434] border-t border-[#E2E8F0] dark:border-[#1E3A50] px-4 py-3 flex flex-col gap-1 max-h-[75vh] overflow-y-auto">
+          <nav aria-label={lang === "bn" ? "মোবাইল মেনু" : "Mobile menu"} className="xl:hidden bg-white dark:bg-[#112434] border-t border-[#E2E8F0] dark:border-[#1E3A50] px-4 py-3 flex flex-col gap-1 max-h-[75vh] overflow-y-auto">
             {[
               { href: "/", bn: "হোম", en: "Home" },
               { href: "/services", bn: "সকল সেবা", en: "All Services" },
@@ -252,12 +275,12 @@ export function SiteHeader() {
             >
               {lang === "bn" ? "লগইন করুন" : "Login"}
             </button>
-          </div>
+          </nav>
         )}
       </header>
 
       {/* Compact Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#112434] border-t border-[#E2E8F0] dark:border-[#1E3A50] grid grid-cols-7 py-1 px-0.5">
+      <nav aria-label={lang === "bn" ? "নিচের নেভিগেশন" : "Bottom navigation"} className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white dark:bg-[#112434] border-t border-[#E2E8F0] dark:border-[#1E3A50] grid grid-cols-7 py-1 px-0.5">
         {[
           { href: "/", icon: Home, bn: "হোম", en: "Home" },
           { href: "/jobs", icon: Briefcase, bn: "চাকরি", en: "Jobs" },
@@ -273,13 +296,13 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center min-h-[44px] px-0.5 text-[10px] font-bold leading-tight ${
+              className={`flex flex-col items-center justify-center min-h-[48px] min-w-[44px] px-0.5 text-[11px] font-bold leading-tight ${
                 active
                   ? "text-[#008A78] dark:text-[#20C8AB]"
-                  : "text-[#64748B] dark:text-[#94A3B8]"
+                  : "text-[#475569] dark:text-[#CBD5E1]"
               }`}
             >
-              <Icon className="w-4 h-4 mb-0.5 shrink-0" />
+              <Icon aria-hidden="true" className="w-5 h-5 mb-0.5 shrink-0" />
               <span className="truncate max-w-full">
                 {lang === "bn" ? item.bn : item.en}
               </span>

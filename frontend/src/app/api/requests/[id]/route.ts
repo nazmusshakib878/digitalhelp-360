@@ -1,43 +1,57 @@
 import { NextResponse } from "next/server";
-import { readDb, writeDb } from "@/lib/store";
+import { deleteRequest, updateRequestStatus } from "@/lib/store";
+import { requireAdmin } from "@/lib/admin-auth";
+import { isRequestStatus } from "@/lib/status";
 
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+  const { id } = await context.params;
+  let body: Record<string, unknown>;
   try {
-    const { id } = await context.params;
-    const body = await req.json();
-    const status = body.status as "pending" | "in_progress" | "completed";
-
-    if (!["pending", "in_progress", "completed"].includes(status)) {
-      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
-    }
-
-    const db = readDb();
-    const idx = db.requests.findIndex((r) => r.id === id);
-    if (idx === -1) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-
-    db.requests[idx].status = status;
-    writeDb(db);
-
-    return NextResponse.json({ request: db.requests[idx] });
+    body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  if (!isRequestStatus(body.status)) {
+    return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+  }
+  try {
+    const updated = await updateRequestStatus(id, body.status);
+    if (!updated) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    return NextResponse.json({ request: updated });
+  } catch (err) {
+    console.error("Failed to update service request:", err);
+    return NextResponse.json(
+      { error: "স্ট্যাটাস আপডেট করা যায়নি।" },
+      { status: 500 }
+    );
   }
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
   const { id } = await context.params;
-  const db = readDb();
-  const filtered = db.requests.filter((r) => r.id !== id);
-  db.requests = filtered;
-  writeDb(db);
-
-  return NextResponse.json({ ok: true });
+  try {
+    const deleted = await deleteRequest(id);
+    if (!deleted) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Failed to delete service request:", err);
+    return NextResponse.json(
+      { error: "অনুরোধ মুছে ফেলা যায়নি।" },
+      { status: 500 }
+    );
+  }
 }

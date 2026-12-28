@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from "react";
 
 type Lang = "bn" | "en";
 type Theme = "light" | "dark";
@@ -28,13 +28,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light");
   const [savedJobIds, setSavedJobIds] = useState<string[]>([]);
 
+  // Hydration-safe: read persisted preferences from localStorage after mount.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const saved = localStorage.getItem("dh360-theme") as Theme | null;
     if (saved === "dark") {
       setTheme("dark");
       document.documentElement.classList.add("dark");
     }
+    const savedLang = localStorage.getItem("dh360-lang");
+    if (savedLang === "en" || savedLang === "bn") {
+      setLang(savedLang);
+      document.documentElement.lang = savedLang;
+    } else {
+      // No saved preference: default is Bengali, matching <html lang="bn">.
+      document.documentElement.lang = "bn";
+    }
+    try {
+      const savedJobs = JSON.parse(localStorage.getItem("dh360-saved-jobs") || "[]");
+      if (Array.isArray(savedJobs)) {
+        setSavedJobIds(savedJobs.filter((x) => typeof x === "string"));
+      }
+    } catch {
+      // ignore corrupted saved-jobs value
+    }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const toggleTheme = () => {
     setTheme((prev) => {
@@ -48,27 +67,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3200);
-  };
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const toggleLang = () => setLang((prev) => (prev === "bn" ? "en" : "bn"));
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
+  const showToast = useCallback((msg: string) => {
+    // Cancel any pending dismissal so a newer toast is not cleared early
+    // by the previous toast's timer.
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(msg);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  const toggleLang = () =>
+    setLang((prev) => {
+      const next = prev === "bn" ? "en" : "bn";
+      localStorage.setItem("dh360-lang", next);
+      document.documentElement.lang = next;
+      return next;
+    });
 
   const toggleSaveJob = (id: string) => {
-    setSavedJobIds((prev) => {
-      const exists = prev.includes(id);
-      showToast(
-        exists
-          ? lang === "bn"
-            ? "সংরক্ষিত তালিকা থেকে সরানো হয়েছে"
-            : "Removed from saved list"
-          : lang === "bn"
+    const exists = savedJobIds.includes(id);
+    const next = exists
+      ? savedJobIds.filter((item) => item !== id)
+      : [...savedJobIds, id];
+    setSavedJobIds(next);
+    localStorage.setItem("dh360-saved-jobs", JSON.stringify(next));
+    showToast(
+      exists
+        ? lang === "bn"
+          ? "সংরক্ষিত তালিকা থেকে সরানো হয়েছে"
+          : "Removed from saved list"
+        : lang === "bn"
           ? "সুযোগটি সংরক্ষণ করা হয়েছে"
           : "Saved to your list"
-      );
-      return exists ? prev.filter((item) => item !== id) : [...prev, id];
-    });
+    );
   };
 
   return (

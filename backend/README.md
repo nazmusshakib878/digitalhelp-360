@@ -1,3 +1,21 @@
+# Digital Help 360 — Backend (optional Laravel API)
+
+> This Laravel app is **optional**. The deployed website (`../frontend`,
+> Next.js on Vercel) runs without it; its API routes handle service
+> requests, the trending banner, and the AI assistant. Set this backend
+> up only if you specifically want the Laravel API.
+
+Setup note: copy the values from `.env.example` into your Laravel `.env`.
+`ADMIN_API_TOKEN` is the shared secret for protected admin API calls
+(requests without a matching `x-admin-token` header are rejected; if it
+is unset the admin API returns 503). It must match the `ADMIN_API_TOKEN`
+set in the frontend/Vercel environment. It is a server-only secret — use
+a long random value and never commit a real one.
+
+The rest of this file is the stock Laravel README.
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

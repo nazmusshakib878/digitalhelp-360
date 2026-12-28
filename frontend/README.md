@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Digital Help 360 — Frontend
 
-## Getting Started
+Next.js website and API routes for Digital Help 360 (online
+application-help service: jobs, bank jobs, admissions, scholarships).
+See the [root README](../README.md) for deployment (Vercel root
+directory = `frontend`), environment variables, and Supabase setup.
 
-First, run the development server:
+## Local development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # fill in at least ADMIN_API_TOKEN
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without Supabase variables, service requests and the trending banner
+are stored in `data/db.json` (git-ignored — contains customer
+names/phones, never commit it). In Vercel production without Supabase,
+bookings are rejected with a 500 instead of being silently lost; set
+`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` for production storage.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command         | What it does                                   |
+| --------------- | ---------------------------------------------- |
+| `npm run dev`   | Development server                             |
+| `npm run build` | Production build                               |
+| `npm run start` | Serve the production build                     |
+| `npm run lint`  | ESLint                                         |
+| `npm test`      | Unit tests in `tests/` (built-in `node:test`)  |
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/app/` — pages (home, services, jobs, bank-jobs, admissions,
+  account, admin, ai-assistant, cv-maker, support, …) and API routes
+  (`api/requests`, `api/trending`, `api/ai`).
+- `src/lib/store.ts` — server-only persistence (Supabase via PostgREST
+  when configured, local JSON file otherwise).
+- `src/lib/status.ts` — request/application status taxonomy and mapping.
+- `src/lib/admin-auth.ts` — `ADMIN_API_TOKEN` check for protected APIs.
+- `src/lib/phone.ts` — Bangladeshi mobile number validation.
+- `supabase/schema.sql` — full database schema + RLS; paste into the
+  Supabase SQL Editor and run (re-runnable).
+- `.env.example` — every environment variable, names/placeholders only.

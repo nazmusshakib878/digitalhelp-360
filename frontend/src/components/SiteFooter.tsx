@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Phone } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 
 export function SiteFooter() {
@@ -47,6 +47,12 @@ export function SiteFooter() {
             <Link href="/support" className="text-[#CBD5E1] hover:text-white text-[14px]">
               {lang === "bn" ? "কাস্টমার সাপোর্ট" : "Customer Support"}
             </Link>
+            <Link href="/privacy" className="text-[#CBD5E1] hover:text-white text-[14px]">
+              {lang === "bn" ? "গোপনীয়তা নীতি" : "Privacy Policy"}
+            </Link>
+            <Link href="/terms" className="text-[#CBD5E1] hover:text-white text-[14px]">
+              {lang === "bn" ? "সেবার শর্তাবলি" : "Terms of Service"}
+            </Link>
           </div>
 
           <div className="flex flex-col gap-2.5">
@@ -54,7 +60,10 @@ export function SiteFooter() {
               {lang === "bn" ? "সরাসরি যোগাযোগ" : "Direct Contact"}
             </h3>
             <p className="text-[#CBD5E1] text-[14px]">
-              WhatsApp: <span className="font-bold text-white">01926801880</span>
+              {lang === "bn" ? "কল / WhatsApp: " : "Call / WhatsApp: "}
+              <a href="tel:+8801926801880" className="font-bold text-white hover:underline">
+                01926801880
+              </a>
             </p>
             <a
               href="https://wa.me/8801926801880"
@@ -65,7 +74,30 @@ export function SiteFooter() {
               <MessageCircle className="w-4 h-4" />
               <span>{lang === "bn" ? "WhatsApp-এ যোগাযোগ" : "Chat on WhatsApp"}</span>
             </a>
+            <a
+              href="tel:+8801926801880"
+              className="inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] transition-colors"
+            >
+              <Phone className="w-4 h-4" />
+              <span>{lang === "bn" ? "সরাসরি কল করুন" : "Call Now"}</span>
+            </a>
           </div>
+        </div>
+      </div>
+      <div className="border-t border-white/10">
+        <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#CBD5E1]">
+          <span>
+            © {new Date().getFullYear()} Digital Help 360.{" "}
+            {lang === "bn" ? "সর্বস্বত্ব সংরক্ষিত।" : "All rights reserved."}
+          </span>
+          <span className="flex items-center gap-4">
+            <Link href="/privacy" className="hover:text-white">
+              {lang === "bn" ? "গোপনীয়তা নীতি" : "Privacy"}
+            </Link>
+            <Link href="/terms" className="hover:text-white">
+              {lang === "bn" ? "শর্তাবলি" : "Terms"}
+            </Link>
+          </span>
         </div>
       </div>
     </footer>

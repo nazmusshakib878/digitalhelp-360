@@ -1,179 +1,123 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Briefcase,
-  CheckCircle2,
   Mic,
   Search,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-
-type Job = {
-  id: string;
-  title: string;
-  titleEn: string;
-  category: "সরকারি" | "বেসরকারি" | "ব্যাংক";
-  categoryEn: "Government" | "Private" | "Bank";
-  department: "আইটি ও সফটওয়্যার" | "প্রশাসন ও অফিস" | "ব্যাংকিং ও হিসাব";
-  qualificationLevel: "স্নাতক" | "HSC" | "ডিপ্লোমা";
-  qualification: string;
-  qualificationEn: string;
-  organization: string;
-  organizationEn: string;
-  location: "ঢাকা" | "রাজশাহী" | "খুলনা" | "রিমোট";
-  locationEn: string;
-  experience: "নতুনদের জন্য" | "১–৩ বছর";
-  deadline: string;
-  deadlineEn: string;
-  deadlineWindow: "এই সপ্তাহে" | "এই মাসে" | "মেয়াদ শেষ";
-  eligibilityMatch?: string;
-  eligibilityMatchEn?: string;
-  status: "featured" | "active" | "expired";
-  postedOrder: number;
-};
-
-const JOBS: Job[] = [
-  {
-    id: "junior-software-assistant",
-    title: "জুনিয়র সফটওয়্যার সহকারী",
-    titleEn: "Junior Software Assistant",
-    category: "বেসরকারি",
-    categoryEn: "Private",
-    department: "আইটি ও সফটওয়্যার",
-    qualificationLevel: "স্নাতক",
-    qualification: "যোগ্যতা: CSE বা সমমানের বিষয়ে স্নাতক",
-    qualificationEn: "Qualification: B.Sc in CSE or equivalent",
-    organization: "জনপথ প্রযুক্তি ল্যাব",
-    organizationEn: "Janapath Tech Lab",
-    location: "ঢাকা",
-    locationEn: "Dhaka",
-    experience: "নতুনদের জন্য",
-    deadline: "শেষ তারিখ: ১৫ জানুয়ারি ২০২৭",
-    deadlineEn: "Deadline: 15 Jan 2027",
-    deadlineWindow: "এই মাসে",
-    eligibilityMatch: "যোগ্যতা মিলেছে (৯০%)",
-    eligibilityMatchEn: "Eligible Match (90%)",
-    status: "featured",
-    postedOrder: 1,
-  },
-  {
-    id: "bank-probationary-officer",
-    title: "প্রবেশনারি অফিসার (ডেমো)",
-    titleEn: "Probationary Officer (Demo)",
-    category: "ব্যাংক",
-    categoryEn: "Bank",
-    department: "ব্যাংকিং ও হিসাব",
-    qualificationLevel: "স্নাতক",
-    qualification: "যোগ্যতা: যেকোনো বিষয়ে স্নাতকোত্তর বা ৪ বছর মেয়াদি স্নাতক",
-    qualificationEn: "Qualification: Masters or 4-year Honours",
-    organization: "পদ্মা বাণিজ্যিক ব্যাংক (নমুনা)",
-    organizationEn: "Padma Commercial Bank (Sample)",
-    location: "ঢাকা",
-    locationEn: "Dhaka",
-    experience: "নতুনদের জন্য",
-    deadline: "শেষ তারিখ: ২২ জানুয়ারি ২০২৭",
-    deadlineEn: "Deadline: 22 Jan 2027",
-    deadlineWindow: "এই মাসে",
-    eligibilityMatch: "যোগ্যতা মিলেছে (৮৫%)",
-    eligibilityMatchEn: "Eligible Match (85%)",
-    status: "featured",
-    postedOrder: 2,
-  },
-  {
-    id: "data-entry-assistant",
-    title: "ডেটা এন্ট্রি সহকারী",
-    titleEn: "Data Entry Assistant",
-    category: "বেসরকারি",
-    categoryEn: "Private",
-    department: "প্রশাসন ও অফিস",
-    qualificationLevel: "HSC",
-    qualification: "যোগ্যতা: HSC বা সমমান; বাংলা টাইপিং",
-    qualificationEn: "Qualification: HSC or equivalent; Bangla typing",
-    organization: "সবুজপথ গবেষণা কেন্দ্র",
-    organizationEn: "Sabujpath Research Center",
-    location: "রাজশাহী",
-    locationEn: "Rajshahi",
-    experience: "নতুনদের জন্য",
-    deadline: "শেষ তারিখ: ২০ জানুয়ারি ২০২৭",
-    deadlineEn: "Deadline: 20 Jan 2027",
-    deadlineWindow: "এই সপ্তাহে",
-    status: "active",
-    postedOrder: 3,
-  },
-  {
-    id: "it-support-assistant",
-    title: "আইটি সাপোর্ট সহকারী",
-    titleEn: "IT Support Assistant",
-    category: "সরকারি",
-    categoryEn: "Government",
-    department: "আইটি ও সফটওয়্যার",
-    qualificationLevel: "ডিপ্লোমা",
-    qualification: "যোগ্যতা: কম্পিউটার বিষয়ে ডিপ্লোমা",
-    qualificationEn: "Qualification: Diploma in Computer",
-    organization: "উদয়ন জনসেবা অধিদপ্তর",
-    organizationEn: "Udayan Public Service Dept.",
-    location: "খুলনা",
-    locationEn: "Khulna",
-    experience: "১–৩ বছর",
-    deadline: "শেষ তারিখ: ২৫ জানুয়ারি ২০২৭",
-    deadlineEn: "Deadline: 25 Jan 2027",
-    deadlineWindow: "এই মাসে",
-    eligibilityMatch: "যোগ্যতা মিলেছে (৭৮%)",
-    eligibilityMatchEn: "Eligible Match (78%)",
-    status: "active",
-    postedOrder: 4,
-  },
-  {
-    id: "office-assistant",
-    title: "অফিস সহকারী",
-    titleEn: "Office Assistant",
-    category: "বেসরকারি",
-    categoryEn: "Private",
-    department: "প্রশাসন ও অফিস",
-    qualificationLevel: "স্নাতক",
-    qualification: "যোগ্যতা: স্নাতক বা সমমান",
-    qualificationEn: "Qualification: Bachelor's or equivalent",
-    organization: "নকশা উন্নয়ন সংস্থা",
-    organizationEn: "Naksha Development Org",
-    location: "ঢাকা",
-    locationEn: "Dhaka",
-    experience: "১–৩ বছর",
-    deadline: "শেষ তারিখ: ১৫ ডিসেম্বর ২০২৬",
-    deadlineEn: "Deadline: 15 Dec 2026",
-    deadlineWindow: "মেয়াদ শেষ",
-    status: "expired",
-    postedOrder: 5,
-  },
-];
+import { SAMPLE_JOBS, type Job } from "@/data/jobs";
+import {
+  daysUntilDeadline,
+  deadlineWindow,
+  isExpired,
+  matchesJob,
+  parseDeadline,
+  recentJobIds,
+  suggestJobs,
+  type DeadlineWindow,
+} from "@/lib/job-search";
 
 const CATEGORIES = [
-  "সব চাকরি",
-  "সরকারি",
-  "বেসরকারি",
-  "ব্যাংক চাকরি",
-  "ফিচার্ড",
-  "সাম্প্রতিক",
-  "আমার যোগ্যতার সাথে মেলে",
+  { key: "all", bn: "সব চাকরি", en: "All Jobs" },
+  { key: "government", bn: "সরকারি", en: "Government" },
+  { key: "private", bn: "বেসরকারি", en: "Private" },
+  { key: "bank", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
+  { key: "featured", bn: "ফিচার্ড", en: "Featured" },
+  { key: "recent", bn: "সাম্প্রতিক", en: "Recent" },
+  { key: "saved", bn: "সংরক্ষিত", en: "Saved" },
 ] as const;
-type Category = (typeof CATEGORIES)[number];
+type CategoryKey = (typeof CATEGORIES)[number]["key"];
+
+const TYPE_OPTIONS = [
+  { value: "সরকারি", bn: "সরকারি", en: "Government" },
+  { value: "বেসরকারি", bn: "বেসরকারি", en: "Private" },
+  { value: "ব্যাংক", bn: "ব্যাংক", en: "Bank" },
+];
+const QUAL_OPTIONS = [
+  { value: "স্নাতক", bn: "স্নাতক", en: "Bachelor" },
+  { value: "HSC", bn: "HSC", en: "HSC" },
+  { value: "ডিপ্লোমা", bn: "ডিপ্লোমা", en: "Diploma" },
+];
+const LOCATION_OPTIONS = [
+  { value: "ঢাকা", bn: "ঢাকা", en: "Dhaka" },
+  { value: "রাজশাহী", bn: "রাজশাহী", en: "Rajshahi" },
+  { value: "খুলনা", bn: "খুলনা", en: "Khulna" },
+  { value: "রিমোট", bn: "রিমোট", en: "Remote" },
+];
+const EXPERIENCE_OPTIONS = [
+  { value: "নতুনদের জন্য", bn: "নতুনদের জন্য", en: "Entry level" },
+  { value: "১–৩ বছর", bn: "১–৩ বছর", en: "1-3 years" },
+];
+
+const WINDOW_LABELS: Record<DeadlineWindow, { bn: string; en: string }> = {
+  expired: { bn: "মেয়াদ শেষ", en: "Closed" },
+  today: { bn: "আজই শেষ দিন", en: "Closes today" },
+  thisWeek: { bn: "এই সপ্তাহে শেষ", en: "Closes this week" },
+  thisMonth: { bn: "এই মাসে শেষ", en: "Closes this month" },
+  later: { bn: "সময় আছে", en: "Open" },
+};
+
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+};
+
+function toBengaliDigits(num: number) {
+  return String(num).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+}
+
+function formatDeadline(job: Job, lang: "bn" | "en") {
+  const date = parseDeadline(job.deadlineDate);
+  if (!date) return job.deadlineDate;
+  const formatted = date.toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return lang === "bn" ? `শেষ তারিখ: ${formatted}` : `Deadline: ${formatted}`;
+}
 
 export default function JobsPage() {
   const { lang, openBooking, savedJobIds, toggleSaveJob, showToast } = useApp();
+  const bn = lang === "bn";
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [aiQuery, setAiQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<Category>("সব চাকরি");
+  const [aiMessage, setAiMessage] = useState<string | null>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<Job[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>("all");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [showExpired, setShowExpired] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [detailJob, setDetailJob] = useState<Job | null>(null);
+  const detailCloseRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [selectedQuals, setSelectedQuals] = useState<string[]>([]);
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const [selectedExperiences, setSelectedExperiences] = useState<string[]>([]);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+
+  const now = useMemo(() => new Date(), []);
+  const recentIds = useMemo(
+    () => recentJobIds(SAMPLE_JOBS.filter((j) => !isExpired(j, now))),
+    [now]
+  );
+  const expiredCount = useMemo(
+    () => SAMPLE_JOBS.filter((j) => isExpired(j, now)).length,
+    [now]
+  );
 
   const toggleFilter = (
     value: string,
@@ -191,66 +135,207 @@ export default function JobsPage() {
     setSearchInput("");
     setSearchQuery("");
     setAiQuery("");
-    setSelectedCategory("সব চাকরি");
+    setAiMessage(null);
+    setAiSuggestions([]);
+    setSelectedCategory("all");
     setSelectedTypes([]);
     setSelectedQuals([]);
     setSelectedLocations([]);
     setSelectedExperiences([]);
+    setShowExpired(false);
   };
 
-  const filteredJobs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = JOBS.filter((job) => {
-      if (q) {
-        const haystack =
-          `${job.title} ${job.titleEn} ${job.organization} ${job.qualification} ${job.location}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      if (selectedCategory === "সরকারি" && job.category !== "সরকারি") return false;
-      if (selectedCategory === "বেসরকারি" && job.category !== "বেসরকারি") return false;
-      if (selectedCategory === "ব্যাংক চাকরি" && job.category !== "ব্যাংক") return false;
-      if (selectedCategory === "ফিচার্ড" && job.status !== "featured") return false;
-      if (selectedCategory === "আমার যোগ্যতার সাথে মেলে" && !job.eligibilityMatch)
-        return false;
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    selectedCategory !== "all" ||
+    selectedTypes.length > 0 ||
+    selectedQuals.length > 0 ||
+    selectedLocations.length > 0 ||
+    selectedExperiences.length > 0;
 
+  const filteredJobs = useMemo(() => {
+    const list = SAMPLE_JOBS.filter((job) => {
+      const expired = isExpired(job, now);
+      if (expired && !showExpired) return false;
+      if (!matchesJob(job, searchQuery)) return false;
+      if (selectedCategory === "government" && job.category !== "সরকারি") return false;
+      if (selectedCategory === "private" && job.category !== "বেসরকারি") return false;
+      if (selectedCategory === "bank" && job.category !== "ব্যাংক") return false;
+      if (selectedCategory === "featured" && job.status !== "featured") return false;
+      if (selectedCategory === "recent" && !recentIds.has(job.id)) return false;
+      if (selectedCategory === "saved" && !savedJobIds.includes(job.id)) return false;
       if (selectedTypes.length > 0 && !selectedTypes.includes(job.category))
         return false;
-      if (
-        selectedQuals.length > 0 &&
-        !selectedQuals.includes(job.qualificationLevel)
-      )
+      if (selectedQuals.length > 0 && !selectedQuals.includes(job.qualificationLevel))
         return false;
       if (selectedLocations.length > 0 && !selectedLocations.includes(job.location))
         return false;
-      if (
-        selectedExperiences.length > 0 &&
-        !selectedExperiences.includes(job.experience)
-      )
+      if (selectedExperiences.length > 0 && !selectedExperiences.includes(job.experience))
         return false;
       return true;
     });
-
-    return [...list].sort((a, b) =>
-      sortOrder === "newest"
-        ? a.postedOrder - b.postedOrder
-        : b.postedOrder - a.postedOrder
-    );
+    return [...list].sort((a, b) => {
+      const da = parseDeadline(a.postedDate)?.getTime() ?? 0;
+      const db = parseDeadline(b.postedDate)?.getTime() ?? 0;
+      return sortOrder === "newest" ? db - da : da - db;
+    });
   }, [
+    now,
+    recentIds,
+    savedJobIds,
     searchQuery,
     selectedCategory,
     selectedTypes,
     selectedQuals,
     selectedLocations,
     selectedExperiences,
+    showExpired,
     sortOrder,
   ]);
 
-  const toBengaliDigits = (num: number) =>
-    String(num).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+  const runAiSearch = () => {
+    const query = aiQuery.trim();
+    if (!query) return;
+    const open = SAMPLE_JOBS.filter((j) => !isExpired(j, now));
+    const exact = open.filter((j) => matchesJob(j, query));
+    setSearchInput(query);
+    setSearchQuery(query);
+    if (exact.length > 0) {
+      setAiSuggestions(exact.slice(0, 3));
+      setAiMessage(
+        bn
+          ? `আপনার খোঁজের সাথে মিলেছে এমন ${toBengaliDigits(exact.length)}টি নমুনা তালিকা নিচে দেখানো হচ্ছে`
+          : `Showing ${exact.length} sample listing(s) matching your search below`
+      );
+    } else {
+      const partial = suggestJobs(open, query).slice(0, 3);
+      setAiSuggestions(partial);
+      setAiMessage(
+        partial.length > 0
+          ? bn
+            ? "ঠিক এই খোঁজে কোনো নমুনা তালিকা মেলেনি। কাছাকাছি কিছু নমুনা সাজেশন দেওয়া হলো"
+            : "No sample listing matches that search exactly. Here are the closest sample suggestions"
+          : bn
+            ? "এই খোঁজে কোনো নমুনা তালিকা মেলেনি। যেমন: bank job, Dhaka বা ঢাকায় আইটি চাকরি লিখে দেখুন"
+            : "No sample listing matches that search. Try: bank job, Dhaka, or entry level IT"
+      );
+    }
+  };
+
+  const startVoiceSearch = () => {
+    const w = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+    };
+    const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Recognition) {
+      showToast(
+        bn
+          ? "এই ব্রাউজারে ভয়েস সার্চ সাপোর্ট করে না — অনুগ্রহ করে টাইপ করে খুঁজুন"
+          : "Voice search is not supported in this browser — please type to search"
+      );
+      return;
+    }
+    try {
+      const recognition = new Recognition();
+      recognition.lang = bn ? "bn-BD" : "en-US";
+      recognition.interimResults = false;
+      recognition.onresult = (event) => {
+        const transcript = event.results[0]?.[0]?.transcript?.trim() ?? "";
+        if (transcript) {
+          setSearchInput(transcript);
+          setSearchQuery(transcript);
+        }
+      };
+      recognition.onerror = () => {
+        setListening(false);
+        showToast(
+          bn
+            ? "ভয়েস শোনা যায়নি — অনুগ্রহ করে টাইপ করে খুঁজুন"
+            : "Could not hear that — please type to search"
+        );
+      };
+      recognition.onend = () => setListening(false);
+      setListening(true);
+      recognition.start();
+    } catch {
+      setListening(false);
+      showToast(
+        bn
+          ? "ভয়েস সার্চ শুরু করা যায়নি — অনুগ্রহ করে টাইপ করে খুঁজুন"
+          : "Voice search could not start — please type to search"
+      );
+    }
+  };
+
+  const openDetail = (job: Job) => {
+    lastFocusedRef.current = document.activeElement as HTMLElement | null;
+    setDetailJob(job);
+  };
+  const closeDetail = () => {
+    setDetailJob(null);
+    lastFocusedRef.current?.focus?.();
+  };
+
+  useEffect(() => {
+    if (!detailJob) return;
+    detailCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeDetail();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [detailJob]);
+
+  const renderFilterGroup = (
+    titleBn: string,
+    titleEn: string,
+    options: { value: string; bn: string; en: string }[],
+    selected: string[],
+    setter: (next: string[]) => void
+  ) => (
+    <div>
+      <p className="font-bold text-[#10283D] text-[14px] mb-2">{bn ? titleBn : titleEn}</p>
+      {options.map((opt) => (
+        <label key={opt.value} className="flex items-center gap-2 py-1 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={selected.includes(opt.value)}
+            onChange={() => toggleFilter(opt.value, selected, setter)}
+            className="size-4 accent-[#008A78]"
+          />
+          <span className="text-[#64748B] text-[14px]">{bn ? opt.bn : opt.en}</span>
+        </label>
+      ))}
+    </div>
+  );
+
+  const saveButton = (job: Job, expired: boolean) => {
+    const saved = savedJobIds.includes(job.id);
+    return (
+      <button
+        type="button"
+        disabled={expired && !saved}
+        onClick={() => toggleSaveJob(job.id)}
+        className="bg-[#F5F8FA] border border-[#E2E8F0] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer hover:bg-[#E6F5F2] disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {expired && !saved
+          ? bn
+            ? "বন্ধ"
+            : "Closed"
+          : saved
+            ? bn
+              ? "সংরক্ষিত — সরান"
+              : "Saved — Remove"
+            : bn
+              ? "সংরক্ষণ করুন"
+              : "Save"}
+      </button>
+    );
+  };
 
   return (
     <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
-      {/* Hero */}
       <section className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 shadow-xs flex flex-col gap-4">
         <div className="flex items-center gap-2.5">
           <div className="bg-[#E6F5F2] text-[#008A78] p-2.5 rounded-[10px]">
@@ -262,12 +347,12 @@ export default function JobsPage() {
         </div>
         <div>
           <h1 className="font-bold text-[#09283C] text-[30px] sm:text-[36px]">
-            {lang === "bn" ? "চাকরি খুঁজুন" : "Find Jobs"}
+            {bn ? "চাকরি খুঁজুন" : "Find Jobs"}
           </h1>
           <p className="text-[#64748B] text-[16px] mt-1">
-            {lang === "bn"
-              ? "সরকারি, বেসরকারি ও ব্যাংক চাকরি দেখুন। প্রয়োজন হলে আবেদন সহায়তা নিন।"
-              : "Browse government, private, and bank jobs. Get application assistance when needed."}
+            {bn
+              ? "সরকারি, বেসরকারি ও ব্যাংক চাকরির নমুনা তালিকা দেখুন। প্রয়োজন হলে আবেদন সহায়তা নিন"
+              : "Browse sample government, private, and bank job listings. Get application assistance when needed"}
           </p>
         </div>
 
@@ -287,24 +372,22 @@ export default function JobsPage() {
                 setSearchInput(e.target.value);
                 setSearchQuery(e.target.value);
               }}
+              aria-label={bn ? "চাকরি খুঁজুন" : "Search jobs"}
               placeholder={
-                lang === "bn"
-                  ? "পদ, প্রতিষ্ঠান বা দক্ষতা দিয়ে খুঁজুন..."
-                  : "Search by role, organization, or skill..."
+                bn
+                  ? "পদ, প্রতিষ্ঠান, স্থান বা দক্ষতা দিয়ে খুঁজুন (যেমন: bank job, Dhaka)"
+                  : "Search by role, organization, place, or skill (e.g. bank job, Dhaka)"
               }
               className="w-full min-h-[48px] bg-[#F5F8FA] border border-[#E2E8F0] rounded-[10px] pl-11 pr-12 text-[16px] focus:outline-none focus:border-[#008A78]"
             />
             <button
               type="button"
-              onClick={() =>
-                showToast(
-                  lang === "bn"
-                    ? "ভয়েস সার্চ: অনুগ্রহ করে টাইপ করে খুঁজুন"
-                    : "Voice search: please type to search"
-                )
-              }
-              className="absolute right-2 p-2 text-[#008A78] hover:bg-[#E6F5F2] rounded-[8px] cursor-pointer"
-              aria-label="Voice Search"
+              onClick={startVoiceSearch}
+              className={`absolute right-2 p-2 rounded-[8px] cursor-pointer ${
+                listening ? "bg-[#FEF2F2] text-[#DC2626]" : "text-[#008A78] hover:bg-[#E6F5F2]"
+              }`}
+              aria-label={bn ? "ভয়েস সার্চ" : "Voice Search"}
+              aria-pressed={listening}
             >
               <Mic className="w-5 h-5" />
             </button>
@@ -313,81 +396,104 @@ export default function JobsPage() {
             type="submit"
             className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[15px] min-h-[48px] px-6 rounded-[10px] cursor-pointer"
           >
-            {lang === "bn" ? "খুঁজুন" : "Search"}
+            {bn ? "খুঁজুন" : "Search"}
           </button>
         </form>
+        {listening && (
+          <p aria-live="polite" className="text-[13px] font-bold text-[#DC2626]">
+            {bn ? "শুনছি… বলুন" : "Listening… speak now"}
+          </p>
+        )}
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!aiQuery.trim()) return;
-            setSearchInput(aiQuery);
-            setSearchQuery(aiQuery);
+            runAiSearch();
           }}
-          className="bg-[#F5F8FA] border border-[#E2E8F0] rounded-[12px] p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+          className="bg-[#F5F8FA] border border-[#E2E8F0] rounded-[12px] p-3 flex flex-col gap-2.5"
         >
-          <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#008A78] px-1">
-            <Sparkles className="w-4 h-4" />
-            {lang === "bn" ? "AI দিয়ে খুঁজুন:" : "AI Search:"}
-          </span>
-          <input
-            type="text"
-            value={aiQuery}
-            onChange={(e) => setAiQuery(e.target.value)}
-            placeholder={
-              lang === "bn"
-                ? "যেমন: ঢাকায় নতুনদের জন্য আইটি চাকরি"
-                : "e.g., Entry-level IT jobs in Dhaka"
-            }
-            className="flex-1 min-h-[44px] bg-white border border-[#E2E8F0] rounded-[8px] px-3 text-[15px]"
-          />
-          <button
-            type="submit"
-            className="bg-[#09283C] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[8px] cursor-pointer"
-          >
-            {lang === "bn" ? "AI সাজেশন" : "Ask AI"}
-          </button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#008A78] px-1">
+              <Sparkles className="w-4 h-4" />
+              {bn ? "স্মার্ট খোঁজ:" : "Smart Search:"}
+            </span>
+            <input
+              type="text"
+              value={aiQuery}
+              onChange={(e) => setAiQuery(e.target.value)}
+              aria-label={bn ? "স্মার্ট খোঁজ" : "Smart search"}
+              placeholder={
+                bn ? "যেমন: ঢাকায় নতুনদের জন্য আইটি চাকরি" : "e.g. Entry level IT jobs in Dhaka"
+              }
+              className="flex-1 min-h-[44px] bg-white border border-[#E2E8F0] rounded-[8px] px-3 text-[15px]"
+            />
+            <button
+              type="submit"
+              disabled={!aiQuery.trim()}
+              className="bg-[#09283C] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[8px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {bn ? "সাজেশন দেখুন" : "Show Suggestions"}
+            </button>
+          </div>
+          {aiMessage && (
+            <div aria-live="polite" className="flex flex-col gap-2">
+              <p className="text-[13px] text-[#475569]">{aiMessage}</p>
+              {aiSuggestions.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {aiSuggestions.map((job) => (
+                    <button
+                      key={job.id}
+                      type="button"
+                      onClick={() => openDetail(job)}
+                      className="bg-white border border-[#E2E8F0] hover:border-[#008A78] text-[#09283C] font-bold text-[13px] min-h-[36px] px-3 rounded-[8px] cursor-pointer"
+                    >
+                      {bn ? job.title : job.titleEn} · {bn ? job.location : job.locationEn}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </form>
       </section>
 
-      {/* Categories */}
       <div className="flex flex-wrap gap-2">
         {CATEGORIES.map((category) => (
           <button
-            key={category}
+            key={category.key}
             type="button"
-            onClick={() => setSelectedCategory(category)}
+            onClick={() => setSelectedCategory(category.key)}
+            aria-pressed={selectedCategory === category.key}
             className={`min-h-[44px] px-4 rounded-[10px] text-[14px] font-bold cursor-pointer transition-colors ${
-              selectedCategory === category
+              selectedCategory === category.key
                 ? "bg-[#008A78] text-white"
                 : "bg-white border border-[#E2E8F0] text-[#10283D] hover:bg-[#E6F5F2]"
             }`}
           >
-            {category}
+            {bn ? category.bn : category.en}
           </button>
         ))}
       </div>
 
-      {/* Demo Warning */}
       <div className="bg-[#FFFBEB] border border-[#FDE68A] px-4 py-3 rounded-[10px] flex items-center gap-2.5">
         <AlertTriangle className="w-5 h-5 text-[#D97706] shrink-0" />
         <p className="text-[#92400E] text-[14px] font-medium">
-          {lang === "bn"
-            ? "সব বিজ্ঞপ্তি ডেমো; কোনো নমুনাকে বাস্তব সুযোগ হিসেবে ব্যবহার করবেন না।"
-            : "All listings are demos; do not treat any sample as a real opportunity."}
+          {bn
+            ? "সব বিজ্ঞপ্তি ডেমো/নমুনা; কোনো নমুনাকে বাস্তব সুযোগ হিসেবে ব্যবহার করবেন না"
+            : "All listings are demos/samples; do not treat any sample as a real opportunity"}
         </p>
       </div>
 
-      {/* Filters + Results */}
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         <button
           type="button"
           onClick={() => setMobileFiltersOpen((p) => !p)}
+          aria-expanded={mobileFiltersOpen}
           className="lg:hidden w-full bg-white border border-[#E2E8F0] rounded-[12px] min-h-[44px] px-4 font-bold text-[#09283C] flex items-center justify-between cursor-pointer"
         >
           <span className="inline-flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4" />
-            {lang === "bn" ? "ফিল্টার অপশন" : "Filter Options"}
+            {bn ? "ফিল্টার অপশন" : "Filter Options"}
           </span>
           <span>{mobileFiltersOpen ? "▲" : "▼"}</span>
         </button>
@@ -399,193 +505,289 @@ export default function JobsPage() {
         >
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-[#09283C] text-[18px]">
-              {lang === "bn" ? "ফিল্টার" : "Filters"}
+              {bn ? "ফিল্টার" : "Filters"}
             </h2>
             <button
               type="button"
               onClick={clearFilters}
               className="text-[13px] font-bold text-[#008A78] hover:underline cursor-pointer"
             >
-              {lang === "bn" ? "মুছুন" : "Reset"}
+              {bn ? "পরিষ্কার করুন" : "Clear"}
             </button>
           </div>
           <div className="bg-[#E2E8F0] h-px w-full" />
-
-          <div>
-            <p className="font-bold text-[#10283D] text-[14px] mb-2">চাকরির ধরণ</p>
-            {(["সরকারি", "বেসরকারি", "ব্যাংক"] as const).map((t) => (
-              <label key={t} className="flex items-center gap-2 py-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={selectedTypes.includes(t)}
-                  onChange={() => toggleFilter(t, selectedTypes, setSelectedTypes)}
-                  className="size-4 accent-[#008A78]"
-                />
-                <span className="text-[#64748B] text-[14px]">{t}</span>
-              </label>
-            ))}
-          </div>
-
+          {renderFilterGroup("চাকরির ধরণ", "Job Type", TYPE_OPTIONS, selectedTypes, setSelectedTypes)}
           <div className="bg-[#E2E8F0] h-px w-full" />
-          <div>
-            <p className="font-bold text-[#10283D] text-[14px] mb-2">যোগ্যতা</p>
-            {(["স্নাতক", "HSC", "ডিপ্লোমা"] as const).map((q) => (
-              <label key={q} className="flex items-center gap-2 py-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={selectedQuals.includes(q)}
-                  onChange={() => toggleFilter(q, selectedQuals, setSelectedQuals)}
-                  className="size-4 accent-[#008A78]"
-                />
-                <span className="text-[#64748B] text-[14px]">{q}</span>
-              </label>
-            ))}
-          </div>
-
+          {renderFilterGroup("যোগ্যতা", "Qualification", QUAL_OPTIONS, selectedQuals, setSelectedQuals)}
           <div className="bg-[#E2E8F0] h-px w-full" />
-          <div>
-            <p className="font-bold text-[#10283D] text-[14px] mb-2">কাজের স্থান</p>
-            {(["ঢাকা", "রাজশাহী", "খুলনা", "রিমোট"] as const).map((loc) => (
-              <label key={loc} className="flex items-center gap-2 py-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={selectedLocations.includes(loc)}
-                  onChange={() =>
-                    toggleFilter(loc, selectedLocations, setSelectedLocations)
-                  }
-                  className="size-4 accent-[#008A78]"
-                />
-                <span className="text-[#64748B] text-[14px]">{loc}</span>
-              </label>
-            ))}
-          </div>
-
+          {renderFilterGroup("কাজের স্থান", "Location", LOCATION_OPTIONS, selectedLocations, setSelectedLocations)}
           <div className="bg-[#E2E8F0] h-px w-full" />
-          <div>
-            <p className="font-bold text-[#10283D] text-[14px] mb-2">অভিজ্ঞতা</p>
-            {(["নতুনদের জন্য", "১–৩ বছর"] as const).map((exp) => (
-              <label key={exp} className="flex items-center gap-2 py-1 cursor-pointer">
+          {renderFilterGroup("অভিজ্ঞতা", "Experience", EXPERIENCE_OPTIONS, selectedExperiences, setSelectedExperiences)}
+          {expiredCount > 0 && (
+            <>
+              <div className="bg-[#E2E8F0] h-px w-full" />
+              <label className="flex items-center gap-2 py-1 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={selectedExperiences.includes(exp)}
-                  onChange={() =>
-                    toggleFilter(exp, selectedExperiences, setSelectedExperiences)
-                  }
+                  checked={showExpired}
+                  onChange={(e) => setShowExpired(e.target.checked)}
                   className="size-4 accent-[#008A78]"
                 />
-                <span className="text-[#64748B] text-[14px]">{exp}</span>
+                <span className="text-[#64748B] text-[14px]">
+                  {bn
+                    ? `মেয়াদ শেষগুলোও দেখান (${toBengaliDigits(expiredCount)})`
+                    : `Also show closed listings (${expiredCount})`}
+                </span>
               </label>
-            ))}
-          </div>
+            </>
+          )}
         </aside>
 
         <section className="flex-1 flex flex-col gap-4 w-full">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-[#09283C] text-[20px]">
-              {lang === "bn"
+              {bn
                 ? `${toBengaliDigits(filteredJobs.length)}টি নমুনা সুযোগ`
                 : `${filteredJobs.length} Sample Opportunities`}
             </h2>
-            <button
-              type="button"
-              onClick={() =>
-                setSortOrder((p) => (p === "newest" ? "oldest" : "newest"))
-              }
-              className="bg-white border border-[#E2E8F0] text-[#09283C] font-bold text-[13px] min-h-[36px] px-3 rounded-[8px] cursor-pointer"
-            >
-              {sortOrder === "newest" ? "নতুন আগে" : "পুরনো আগে"}
-            </button>
+            <div className="flex items-center gap-2">
+              <label htmlFor="job-sort" className="text-[13px] font-bold text-[#64748B]">
+                {bn ? "সাজান:" : "Sort:"}
+              </label>
+              <select
+                id="job-sort"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+                className="bg-white border border-[#E2E8F0] text-[#09283C] font-bold text-[13px] min-h-[40px] px-3 rounded-[8px] cursor-pointer"
+              >
+                <option value="newest">{bn ? "নতুন আগে" : "Newest first"}</option>
+                <option value="oldest">{bn ? "পুরনো আগে" : "Oldest first"}</option>
+              </select>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredJobs.map((job) => {
-              const isExpired = job.status === "expired";
-              const isFeatured = job.status === "featured";
-              return (
-                <article
-                  key={job.id}
-                  className={`bg-white border rounded-[14px] p-5 flex flex-col gap-3 shadow-xs ${
-                    isFeatured
-                      ? "border-[#20C8AB]"
-                      : isExpired
-                      ? "border-[#FECACA]"
-                      : "border-[#E2E8F0]"
-                  }`}
+          {filteredJobs.length === 0 ? (
+            <div className="bg-white border border-[#E2E8F0] rounded-[14px] p-8 flex flex-col items-center gap-3 text-center">
+              <p className="font-bold text-[#09283C] text-[18px]">
+                {bn ? "কোনো নমুনা তালিকা মেলেনি" : "No sample listings match"}
+              </p>
+              <p className="text-[#64748B] text-[14px]">
+                {selectedCategory === "saved"
+                  ? bn
+                    ? "এখনো কোনো চাকরি সংরক্ষণ করা হয়নি, অথবা সংরক্ষিতগুলোর মেয়াদ শেষ"
+                    : "You have not saved any jobs yet, or your saved listings have closed"
+                  : bn
+                    ? "খোঁজ বা ফিল্টার বদলে দেখুন, অথবা সব পরিষ্কার করে আবার শুরু করুন"
+                    : "Try a different search or filter, or clear everything and start again"}
+              </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-5 rounded-[10px] cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="bg-[#F5F8FA] text-[#09283C] font-bold text-[12px] px-2.5 py-1 rounded-[6px]">
-                      {lang === "bn" ? job.category : job.categoryEn}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {job.eligibilityMatch && !isExpired && (
-                        <span className="inline-flex items-center gap-1 bg-[#F0FDF4] text-[#16A34A] border border-[#BBF7D0] font-bold text-[11px] px-2 py-1 rounded-[6px]">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {lang === "bn" ? job.eligibilityMatch : job.eligibilityMatchEn}
-                        </span>
-                      )}
-                      <span
-                        className={`font-bold text-[11px] px-2.5 py-1 rounded-[6px] ${
-                          isFeatured
-                            ? "bg-[#E6F5F2] text-[#008A78]"
-                            : isExpired
-                            ? "bg-[#FEF2F2] text-[#DC2626]"
-                            : "bg-[#F5F8FA] text-[#64748B]"
-                        }`}
-                      >
-                        {isFeatured ? "ফিচার্ড" : isExpired ? "মেয়াদ শেষ" : "সক্রিয়"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="font-bold text-[#09283C] text-[20px]">
-                      {lang === "bn" ? job.title : job.titleEn}
-                    </h3>
-                    <p className="text-[#64748B] text-[15px] mt-0.5">
-                      {lang === "bn"
-                        ? `${job.organization} · ${job.location}`
-                        : `${job.organizationEn} · ${job.locationEn}`}
-                    </p>
-                  </div>
-
-                  <div className="bg-[#E2E8F0] h-px w-full" />
-                  <p className="text-[#10283D] text-[14px]">
-                    {lang === "bn" ? job.qualification : job.qualificationEn}
-                  </p>
-                  <p
-                    className={`font-bold text-[14px] ${
-                      isExpired ? "text-[#DC2626]" : "text-[#008A78]"
+                  {bn ? "সব ফিল্টার পরিষ্কার করুন" : "Clear all filters"}
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredJobs.map((job) => {
+                const expired = isExpired(job, now);
+                const isFeatured = job.status === "featured" && !expired;
+                const window_ = deadlineWindow(job, now);
+                const days = daysUntilDeadline(job, now);
+                return (
+                  <article
+                    key={job.id}
+                    className={`bg-white border rounded-[14px] p-5 flex flex-col gap-3 shadow-xs ${
+                      expired
+                        ? "border-[#FECACA] opacity-80"
+                        : isFeatured
+                          ? "border-[#20C8AB]"
+                          : "border-[#E2E8F0]"
                     }`}
                   >
-                    {lang === "bn" ? job.deadline : job.deadlineEn}
-                  </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="bg-[#F5F8FA] text-[#09283C] font-bold text-[12px] px-2.5 py-1 rounded-[6px]">
+                        {bn ? job.category : job.categoryEn}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] font-bold text-[11px] px-2 py-1 rounded-[6px]">
+                          {bn ? "নমুনা তালিকা" : "Sample listing"}
+                        </span>
+                        <span
+                          className={`font-bold text-[11px] px-2.5 py-1 rounded-[6px] ${
+                            expired
+                              ? "bg-[#FEF2F2] text-[#DC2626]"
+                              : isFeatured
+                                ? "bg-[#E6F5F2] text-[#008A78]"
+                                : "bg-[#F5F8FA] text-[#64748B]"
+                          }`}
+                        >
+                          {expired
+                            ? bn
+                              ? "মেয়াদ শেষ — বন্ধ"
+                              : "Closed"
+                            : isFeatured
+                              ? bn
+                                ? "ফিচার্ড"
+                                : "Featured"
+                              : bn
+                                ? "সক্রিয়"
+                                : "Active"}
+                        </span>
+                      </div>
+                    </div>
 
-                  <div className="flex flex-wrap gap-2.5 mt-auto pt-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleSaveJob(job.id)}
-                      className="bg-[#F5F8FA] border border-[#E2E8F0] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer hover:bg-[#E6F5F2]"
-                    >
-                      {savedJobIds.includes(job.id) ? "সংরক্ষিত" : "সংরক্ষণ করুন"}
-                    </button>
-                    {!isExpired && (
+                    <div>
+                      <h3 className="font-bold text-[#09283C] text-[20px]">
+                        {bn ? job.title : job.titleEn}
+                      </h3>
+                      <p className="text-[#64748B] text-[15px] mt-0.5">
+                        {bn
+                          ? `${job.organization} · ${job.location}`
+                          : `${job.organizationEn} · ${job.locationEn}`}
+                      </p>
+                    </div>
+
+                    <div className="bg-[#E2E8F0] h-px w-full" />
+                    <p className="text-[#10283D] text-[14px]">
+                      {bn ? job.qualification : job.qualificationEn}
+                    </p>
+                    <p className={`font-bold text-[14px] ${expired ? "text-[#DC2626]" : "text-[#008A78]"}`}>
+                      {formatDeadline(job, lang)}
+                      {" · "}
+                      {bn ? WINDOW_LABELS[window_].bn : WINDOW_LABELS[window_].en}
+                      {!expired && days !== null && days > 0
+                        ? bn
+                          ? ` (${toBengaliDigits(days)} দিন বাকি)`
+                          : ` (${days} days left)`
+                        : ""}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2.5 mt-auto pt-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          openBooking(`${job.title} — আবেদন সহায়তা`)
-                        }
-                        className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+                        onClick={() => openDetail(job)}
+                        className="bg-white border border-[#E2E8F0] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer hover:bg-[#F5F8FA]"
                       >
-                        আবেদন সহায়তা নিন
+                        {bn ? "বিস্তারিত" : "Details"}
                       </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                      {saveButton(job, expired)}
+                      {!expired && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openBooking(
+                              bn
+                                ? `${job.title} — আবেদন সহায়তা`
+                                : `${job.titleEn} — Application help`
+                            )
+                          }
+                          className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+                        >
+                          {bn ? "আবেদন সহায়তা নিন" : "Get application help"}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
+
+      {detailJob && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={closeDetail}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="job-detail-title"
+            className="bg-white border border-[#E2E8F0] rounded-[16px] max-w-[520px] w-full p-6 shadow-xl flex flex-col gap-3.5 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <h2 id="job-detail-title" className="text-[20px] font-bold text-[#09283C]">
+                {bn ? detailJob.title : detailJob.titleEn}
+              </h2>
+              <button
+                ref={detailCloseRef}
+                type="button"
+                onClick={closeDetail}
+                aria-label={bn ? "বন্ধ করুন" : "Close"}
+                className="text-[#64748B] hover:text-[#09283C] cursor-pointer p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2.5 rounded-[10px] flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <p className="text-[#92400E] text-[13px] font-medium">
+                {bn
+                  ? "এটি একটি ডেমো/নমুনা বিজ্ঞপ্তি — বাস্তব চাকরি নয়। আবেদনের আগে মূল বিজ্ঞপ্তি যাচাই করুন"
+                  : "This is a demo/sample listing — not a real vacancy. Verify the original circular before applying"}
+              </p>
+            </div>
+            <dl className="flex flex-col gap-2 text-[14px]">
+              {[
+                [bn ? "প্রতিষ্ঠান" : "Organization", bn ? detailJob.organization : detailJob.organizationEn],
+                [bn ? "ধরণ" : "Type", bn ? detailJob.category : detailJob.categoryEn],
+                [bn ? "বিভাগ" : "Department", bn ? detailJob.department : detailJob.departmentEn],
+                [bn ? "স্থান" : "Location", bn ? detailJob.location : detailJob.locationEn],
+                [bn ? "যোগ্যতা" : "Qualification", bn ? detailJob.qualification : detailJob.qualificationEn],
+                [bn ? "অভিজ্ঞতা" : "Experience", bn ? detailJob.experience : detailJob.experienceEn],
+                [
+                  bn ? "শেষ তারিখ" : "Deadline",
+                  `${formatDeadline(detailJob, lang)} · ${
+                    bn
+                      ? WINDOW_LABELS[deadlineWindow(detailJob, now)].bn
+                      : WINDOW_LABELS[deadlineWindow(detailJob, now)].en
+                  }`,
+                ],
+                [
+                  bn ? "অবস্থা" : "Status",
+                  isExpired(detailJob, now)
+                    ? bn
+                      ? "মেয়াদ শেষ — বন্ধ"
+                      : "Closed"
+                    : bn
+                      ? "সক্রিয় (নমুনা)"
+                      : "Active (sample)",
+                ],
+              ].map(([label, value]) => (
+                <div key={label} className="flex gap-2">
+                  <dt className="font-bold text-[#64748B] min-w-[110px]">{label}</dt>
+                  <dd className="text-[#10283D]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              {saveButton(detailJob, isExpired(detailJob, now))}
+              {!isExpired(detailJob, now) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeDetail();
+                    openBooking(
+                      bn
+                        ? `${detailJob.title} — আবেদন সহায়তা`
+                        : `${detailJob.titleEn} — Application help`
+                    );
+                  }}
+                  className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+                >
+                  {bn ? "সহায়তা নিন" : "Get help"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

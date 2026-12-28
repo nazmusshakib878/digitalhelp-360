@@ -16,6 +16,7 @@ import {
   Landmark,
   Layers,
   MessageCircle,
+  Phone,
   Presentation,
   Server,
   ShieldCheck,
@@ -98,7 +99,7 @@ export default function HomePage() {
                 ? "চাকরি, ভর্তি ও ডিজিটাল সেবা"
                 : "Jobs, Admissions & Digital Services"}
             </h1>
-            <p className="text-[#64748B] dark:text-[#CBD5E1] text-[16px] leading-[1.5]">
+            <p className="text-[#475569] dark:text-[#CBD5E1] text-[16px] leading-[1.5]">
               {lang === "bn"
                 ? "সহজ, দ্রুত ও নির্ভুল অনলাইন আবেদন সহায়তা।"
                 : "Simple, fast, and accurate online application assistance."}
@@ -125,18 +126,27 @@ export default function HomePage() {
                 <span>{lang === "bn" ? "আবেদন সহায়তা নিন" : "Get Apply Help"}</span>
               </button>
               <a
+                href="tel:+8801926801880"
+                className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#162C40] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[46px] px-5 rounded-[10px] transition-colors"
+              >
+                <Phone className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                <span>
+                  {lang === "bn" ? "কল করুন: " : "Call: "}01926801880
+                </span>
+              </a>
+              <a
                 href="https://wa.me/8801926801880"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#162C40] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[46px] px-5 rounded-[10px] transition-colors"
               >
                 <MessageCircle className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
-                <span>01926801880</span>
+                <span>{lang === "bn" ? "WhatsApp-এ মেসেজ" : "WhatsApp Us"}</span>
               </a>
             </div>
 
             {/* Trust Indicators */}
-            <div className="flex flex-wrap items-center gap-5 pt-3 text-[13px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+            <div className="flex flex-wrap items-center gap-5 pt-3 text-[13px] font-medium text-[#475569] dark:text-[#CBD5E1]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
                 {lang === "bn" ? "নির্ভুল আবেদন প্রক্রিয়া" : "Accurate Applications"}
@@ -153,10 +163,10 @@ export default function HomePage() {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 bg-[#20C8AB]/20 text-[#20C8AB] border border-[#20C8AB]/40 font-bold text-[12px] px-3 py-1 rounded-full">
                 <Sparkles className="w-3.5 h-3.5" />
-                {lang === "bn" ? "চলমান ট্রেন্ডিং আবেদন" : "TRENDING NOW"}
+                {lang === "bn" ? "সেবা হাইলাইট" : "SERVICE HIGHLIGHT"}
               </span>
               <span className="text-[12px] font-bold text-[#FBBF24]">
-                {lang === "bn" ? "ভর্তি ২০২৬–২৭" : "Admission 2026–27"}
+                {lang === "bn" ? "অফিসিয়াল নোটিশ অনুযায়ী" : "Per official notice"}
               </span>
             </div>
 
@@ -168,8 +178,8 @@ export default function HomePage() {
               </h2>
               <p className="text-[#CBD5E1] text-[14px]">
                 {lang === "bn"
-                  ? "কলেজ চয়েস ও অনলাইন আবেদন চলছে"
-                  : "College choice & online form open"}
+                  ? "কলেজ চয়েস, আবেদন ফর্ম ও রিলিজ স্লিপে সহায়তা। সময়সূচি ও যোগ্যতা অফিসিয়াল নোটিশ অনুযায়ী যাচাই করে নিন।"
+                  : "Help with college choice, application forms and release slips. Check schedule and eligibility against the official notice."}
               </p>
             </div>
 
@@ -241,14 +251,24 @@ export default function HomePage() {
                     </h3>
                   </div>
 
-                  <div>
+                  <p className="text-[#475569] dark:text-[#CBD5E1] text-[14px] leading-relaxed">
+                    {lang === "bn" ? service.descBn : service.descEn}
+                  </p>
+
+                  <div className="flex flex-col gap-2">
+                    <Link
+                      href={`/services/${service.id}`}
+                      className="inline-flex items-center justify-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] transition-colors w-full"
+                    >
+                      <span>{lang === "bn" ? "বিস্তারিত" : "Details"}</span>
+                      <ArrowRight className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+                    </Link>
                     {service.actionType === "link" ? (
                       <Link
                         href={service.href}
-                        className="inline-flex items-center justify-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[40px] px-4 rounded-[10px] transition-colors w-full"
+                        className="inline-flex items-center justify-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] transition-colors w-full"
                       >
-                        <span>{lang === "bn" ? "বিস্তারিত" : "Explore"}</span>
-                        <ArrowRight className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+                        <span>{lang === "bn" ? "সেবাটি দেখুন" : "Open Service"}</span>
                       </Link>
                     ) : (
                       <button
@@ -256,7 +276,7 @@ export default function HomePage() {
                         onClick={() =>
                           openBooking(lang === "bn" ? service.titleBn : service.titleEn)
                         }
-                        className="inline-flex items-center justify-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[40px] px-4 rounded-[10px] cursor-pointer transition-colors w-full"
+                        className="inline-flex items-center justify-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer transition-colors w-full"
                       >
                         <span>{lang === "bn" ? "সহায়তা নিন" : "Get Help"}</span>
                       </button>

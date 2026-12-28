@@ -25,3 +25,55 @@ h1, h2, h3 {
 .dark textarea::placeholder {
   color: #94A3B8;
 }
+
+/* Accessible focus indicator everywhere */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #008a78;
+  outline-offset: 2px;
+}
+.dark a:focus-visible,
+.dark button:focus-visible,
+.dark input:focus-visible,
+.dark select:focus-visible,
+.dark textarea:focus-visible,
+.dark [tabindex]:focus-visible {
+  outline-color: #20c8ab;
+}
+
+/* Low-contrast grey text: darken in light mode (dark-mode rule above wins) */
+.text-\[\#64748B\] {
+  color: #475569;
+}
+.text-\[\#94A3B8\] {
+  color: #64748b;
+}
+.dark .text-\[\#94A3B8\] {
+  color: #cbd5e1;
+}
+
+/* Dark-mode form controls and modal surfaces */
+.dark {
+  color-scheme: dark;
+}
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.dark select,
+.dark textarea {
+  background-color: #0b1924;
+  color: #f1f5f9;
+  border-color: #23415c;
+}
+.dark select option {
+  background-color: #112434;
+  color: #f1f5f9;
+}
+.dark [role="dialog"],
+.dark [role="alertdialog"] {
+  background-color: #112434;
+  color: #f1f5f9;
+  border-color: #1e3a50;
+}
