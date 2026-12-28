@@ -8,7 +8,7 @@ directory = `frontend`), environment variables, and Supabase setup.
 ## Local development
 
 ```bash
-cp .env.example .env.local   # fill in at least ADMIN_API_TOKEN
+cp .env.example .env.local   # fill in at least ADMIN_USERNAME + ADMIN_PASSWORD
 npm install
 npm run dev                  # http://localhost:3000
 ```
@@ -37,7 +37,7 @@ bookings are rejected with a 500 instead of being silently lost; set
 - `src/lib/store.ts` — server-only persistence (Supabase via PostgREST
   when configured, local JSON file otherwise).
 - `src/lib/status.ts` — request/application status taxonomy and mapping.
-- `src/lib/admin-auth.ts` — `ADMIN_API_TOKEN` check for protected APIs.
+- `src/lib/admin-auth.ts` — admin session-cookie check for protected APIs (optional `ADMIN_API_TOKEN` header fallback).
 - `src/lib/phone.ts` — Bangladeshi mobile number validation.
 - `supabase/schema.sql` — full database schema + RLS; paste into the
   Supabase SQL Editor and run (re-runnable).

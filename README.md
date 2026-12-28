@@ -3,7 +3,7 @@
 Online application-help service (jobs, bank jobs, admissions, scholarships
 and related government/online services) for customers in Bangladesh.
 Customers submit a service request from the website; staff manage the
-requests from a token-protected admin panel.
+requests from a username/password-protected admin panel.
 
 ## Repository layout
 
@@ -27,7 +27,9 @@ commit real values.
 
 | Variable                        | Required? | Purpose                                                                 |
 | ------------------------------- | --------- | ----------------------------------------------------------------------- |
-| `ADMIN_API_TOKEN`               | **Yes**   | Long random secret that unlocks `/admin` and the protected APIs. Without it, admin APIs return 503 (locked). |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | **Yes** | Admin login for `/admin` (session cookie). Set real values only in Vercel env, never in code. Without both, admin APIs return 503 (locked). |
+| `ADMIN_SESSION_SECRET`          | No        | Long random secret for signing admin session cookies; derived from the credentials when empty. |
+| `ADMIN_API_TOKEN`               | No        | Optional fallback `x-admin-token` header for scripts. |
 | `SUPABASE_URL`                  | For production data | Supabase project URL for server-side storage. May be omitted if `NEXT_PUBLIC_SUPABASE_URL` is set. |
 | `SUPABASE_SERVICE_ROLE_KEY`     | For production data | **Secret** service-role key. Server only — never expose it as a `NEXT_PUBLIC_*` variable. |
 | `NEXT_PUBLIC_SUPABASE_URL`      | Optional  | Public Supabase URL (browser auth/client features).                     |
@@ -53,7 +55,7 @@ commit real values.
   development) but files are NOT received on the server: the customer is
   told so and given a prefilled WhatsApp button to send the documents.
   Uploads are never faked.
-- The admin panel (`/admin`, token login) shows only orders in three
+- The admin panel (`/admin`, username/password login) shows only orders in three
   lists — Pending, In Processing (accepted), Completed. Accepting an
   order shows a ready Bengali confirm message with a one-tap WhatsApp
   send button. Automatic SMS/WhatsApp sending would need a WhatsApp
@@ -97,7 +99,7 @@ Service requests and the homepage trending banner are stored by
 
 ```bash
 cd frontend
-cp .env.example .env.local   # fill in at least ADMIN_API_TOKEN
+cp .env.example .env.local   # fill in at least ADMIN_USERNAME + ADMIN_PASSWORD
 npm install
 npm run dev                  # http://localhost:3000
 npm test                     # unit tests (node:test, no extra deps)
@@ -111,12 +113,12 @@ npm run build
 Next.js API routes handle requests, the trending banner, and the AI
 assistant. Only set it up if you specifically want the Laravel API. If
 you do, copy `backend/.env.example` values into `backend/.env` — its
-`ADMIN_API_TOKEN` must match the frontend's — and see `backend/README.md`.
+admin credentials are frontend-only — and see `backend/README.md`.
 
 ## Security notes
 
 - Never store customer portal passwords or OTPs anywhere.
-- `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_API_TOKEN`, and `GEMINI_API_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, and `GEMINI_API_KEY`
   are server-only secrets. Only `NEXT_PUBLIC_*` variables reach the
   browser.
 - `service_requests` and `site_settings` have RLS enabled with no

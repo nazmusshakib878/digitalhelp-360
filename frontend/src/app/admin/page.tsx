@@ -69,7 +69,8 @@ function waNumber(phone: string) {
 export default function AdminPanelPage() {
   const { showToast } = useApp();
   const [unlocked, setUnlocked] = useState(false);
-  const [adminToken, setAdminToken] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [tab, setTab] = useState<Tab>("pending");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -78,10 +79,8 @@ export default function AdminPanelPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmOrder, setConfirmOrder] = useState<AdminOrder | null>(null);
 
-  const loadOrders = useCallback(async (token: string) => {
-    const res = await fetch("/api/requests", {
-      headers: { "x-admin-token": token },
-    });
+  const loadOrders = useCallback(async () => {
+    const res = await fetch("/api/requests", { credentials: "same-origin" });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
       throw new Error(data?.error || "Unauthorized");
@@ -98,17 +97,16 @@ export default function AdminPanelPage() {
   }, []);
 
   useEffect(() => {
-    const saved = sessionStorage.getItem("dh360-admin-token");
-    if (saved) {
-      // Async verification; state updates happen after the fetch resolves.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      loadOrders(saved)
-        .then(() => {
-          setAdminToken(saved);
+    // Restore an existing login session cookie, if any.
+    fetch("/api/admin/session", { credentials: "same-origin" })
+      .then((res) => res.json())
+      .then(async (data) => {
+        if (data?.authenticated) {
+          await loadOrders();
           setUnlocked(true);
-        })
-        .catch(() => sessionStorage.removeItem("dh360-admin-token"));
-    }
+        }
+      })
+      .catch(() => {});
   }, [loadOrders]);
 
   const changeStatus = async (order: AdminOrder, status: RequestStatus) => {
@@ -116,10 +114,8 @@ export default function AdminPanelPage() {
     try {
       const res = await fetch(`/api/requests/${order.id}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "x-admin-token": adminToken,
-        },
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
       if (!res.ok) {
@@ -157,14 +153,24 @@ export default function AdminPanelPage() {
             e.preventDefault();
             setVerifying(true);
             try {
-              await loadOrders(adminToken);
-              sessionStorage.setItem("dh360-admin-token", adminToken);
+              const res = await fetch("/api/admin/login", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password }),
+              });
+              if (!res.ok) {
+                const data = await res.json().catch(() => null);
+                throw new Error(data?.error || "login failed");
+              }
+              setPassword("");
+              await loadOrders();
               setUnlocked(true);
             } catch (err) {
               showToast(
-                err instanceof Error && err.message.includes("not configured")
-                  ? "সার্ভারে ADMIN_API_TOKEN সেট করা নেই — অ্যাডমিন লক করা আছে।"
-                  : "ভুল অ্যাডমিন টোকেন!"
+                err instanceof Error && err.message
+                  ? err.message
+                  : "ইউজারনেম বা পাসওয়ার্ড ভুল!"
               );
             } finally {
               setVerifying(false);
@@ -179,17 +185,36 @@ export default function AdminPanelPage() {
             </h1>
           </div>
           <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
-            প্রবেশ করতে সার্ভারে সেট করা অ্যাডমিন টোকেন দিন।
+            প্রবেশ করতে অ্যাডমিন ইউজারনেম ও পাসওয়ার্ড দিন।
           </p>
-          <input
-            type="password"
-            required
-            value={adminToken}
-            onChange={(e) => setAdminToken(e.target.value)}
-            placeholder="অ্যাডমিন টোকেন"
-            autoComplete="current-password"
-            className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
-          />
+          <label className="flex flex-col gap-1.5">
+            <span className="font-bold text-[13px] text-[#09283C] dark:text-white">
+              ইউজারনেম
+            </span>
+            <input
+              type="text"
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="ইউজারনেম"
+              autoComplete="username"
+              className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-bold text-[13px] text-[#09283C] dark:text-white">
+              পাসওয়ার্ড
+            </span>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="পাসওয়ার্ড"
+              autoComplete="current-password"
+              className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+            />
+          </label>
           <button
             type="submit"
             className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[15px] min-h-[44px] rounded-[10px] cursor-pointer"
@@ -422,7 +447,7 @@ export default function AdminPanelPage() {
           <button
             type="button"
             onClick={() =>
-              loadOrders(adminToken)
+              loadOrders()
                 .then(() => showToast("তালিকা আপডেট হয়েছে"))
                 .catch(() => showToast("তালিকা আপডেট করা যায়নি"))
             }
@@ -433,9 +458,12 @@ export default function AdminPanelPage() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              sessionStorage.removeItem("dh360-admin-token");
-              setAdminToken("");
+            onClick={async () => {
+              await fetch("/api/admin/logout", {
+                method: "POST",
+                credentials: "same-origin",
+              }).catch(() => {});
+              setPassword("");
               setUnlocked(false);
               setOrders([]);
             }}
