@@ -8,13 +8,28 @@ use Illuminate\Http\Request;
 
 class ApiController extends Controller
 {
+    /** Returns an error response when the admin token is missing/wrong, else null. */
+    private function requireAdmin(Request $request)
+    {
+        $expected = env('ADMIN_API_TOKEN');
+        if (!$expected) {
+            return response()->json(['error' => 'Admin API is not configured. Set ADMIN_API_TOKEN on the server.'], 503);
+        }
+        $provided = (string) $request->header('x-admin-token', '');
+        if (!hash_equals($expected, $provided)) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+        return null;
+    }
+
     public function health()
     {
         return response()->json(['status' => 'ok', 'service' => 'Digital Help 360 Laravel Backend']);
     }
 
-    public function getRequests()
+    public function getRequests(Request $request)
     {
+        if ($denied = $this->requireAdmin($request)) return $denied;
         return response()->json([
             'requests' => ServiceRequest::orderByDesc('id')->get(),
         ]);
@@ -23,10 +38,10 @@ class ApiController extends Controller
     public function storeRequest(Request $request)
     {
         $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'phone' => 'required|string|max:50',
-            'service' => 'required|string|max:255',
-            'note' => 'nullable|string',
+            'name' => 'required|string|min:2|max:100',
+            'phone' => ['required', 'string', 'regex:/^(?:\+?880|0)1[3-9]\d{8}$/'],
+            'service' => 'required|string|max:200',
+            'note' => 'nullable|string|max:1000',
         ]);
 
         $created = ServiceRequest::create([
@@ -42,6 +57,7 @@ class ApiController extends Controller
 
     public function updateRequest(Request $request, int $id)
     {
+        if ($denied = $this->requireAdmin($request)) return $denied;
         $data = $request->validate([
             'status' => 'required|in:pending,in_progress,completed',
         ]);
@@ -52,9 +68,10 @@ class ApiController extends Controller
         return response()->json(['request' => $item]);
     }
 
-    public function deleteRequest(int $id)
+    public function deleteRequest(Request $request, int $id)
     {
-        ServiceRequest::where('id', $id)->delete();
+        if ($denied = $this->requireAdmin($request)) return $denied;
+        ServiceRequest::findOrFail($id)->delete();
         return response()->json(['ok' => true]);
     }
 
@@ -79,11 +96,20 @@ class ApiController extends Controller
 
     public function updateTrending(Request $request)
     {
+        if ($denied = $this->requireAdmin($request)) return $denied;
+        $data = $request->validate([
+            'badgeBn' => 'sometimes|string|max:200',
+            'badgeEn' => 'sometimes|string|max:200',
+            'seasonBn' => 'sometimes|string|max:200',
+            'seasonEn' => 'sometimes|string|max:200',
+            'titleBn' => 'sometimes|string|max:200',
+            'titleEn' => 'sometimes|string|max:200',
+            'subtitleBn' => 'sometimes|string|max:200',
+            'subtitleEn' => 'sometimes|string|max:200',
+            'href' => ['sometimes', 'string', 'max:200', 'regex:#^(\/[A-Za-z0-9\/_-]*|https:\/\/\S+)$#'],
+        ]);
         $banner = TrendingBanner::first() ?? new TrendingBanner();
-        $banner->fill($request->only([
-            'badgeBn', 'badgeEn', 'seasonBn', 'seasonEn',
-            'titleBn', 'titleEn', 'subtitleBn', 'subtitleEn', 'href',
-        ]));
+        $banner->fill($data);
         $banner->save();
         return response()->json(['trending' => $banner]);
     }

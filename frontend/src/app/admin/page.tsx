@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   Briefcase,
@@ -30,34 +30,53 @@ type AdminTab =
 export default function AdminPanelPage() {
   const { showToast } = useApp();
   const [unlocked, setUnlocked] = useState(false);
-  const [pin, setPin] = useState("");
+  const [adminToken, setAdminToken] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const [tab, setTab] = useState<AdminTab>("dashboard");
 
-  const [applications, setApplications] = useState([
-    {
-      id: "APP-101",
-      customer: "মোঃ রাকিব হাসান",
-      phone: "01711223344",
-      service: "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি",
-      status: "new",
-      staff: "Staff-1",
-      fee: 350,
-    },
-    {
-      id: "APP-102",
-      customer: "সাদিয়া ইসলাম",
-      phone: "01812345678",
-      service: "ব্যাংক চাকরি আবেদন সহায়তা",
-      status: "processing",
-      staff: "Staff-2",
-      fee: 500,
-    },
-  ]);
+  const [applications, setApplications] = useState<
+    { id: string; customer: string; phone: string; service: string; status: string; staff: string; fee: number }[]
+  >([]);
 
-  const [payments, setPayments] = useState([
-    { id: "PAY-01", customer: "সাদিয়া ইসলাম", method: "bKash", trxId: "BK992831", amount: 500, status: "verified" },
-    { id: "PAY-02", customer: "মোঃ রাকিব হাসান", method: "Nagad", trxId: "NG441209", amount: 350, status: "pending" },
-  ]);
+  const [payments, setPayments] = useState<
+    { id: string; customer: string; method: string; trxId: string; amount: number; status: string }[]
+  >([]);
+
+  const verifyToken = async (token: string) => {
+    const res = await fetch("/api/requests", {
+      headers: { "x-admin-token": token },
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.error || "Unauthorized");
+    }
+    const data = await res.json();
+    setApplications(
+      (data.requests || []).map((r: { id: string; name: string; phone: string; service: string; status: string }) => ({
+        id: r.id,
+        customer: r.name,
+        phone: r.phone,
+        service: r.service,
+        status: r.status,
+        staff: "-",
+        fee: 0,
+      }))
+    );
+  };
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem("dh360-admin-token");
+    if (saved) {
+      // Async verification; state updates happen after the fetch resolves.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      verifyToken(saved)
+        .then(() => {
+          setAdminToken(saved);
+          setUnlocked(true);
+        })
+        .catch(() => sessionStorage.removeItem("dh360-admin-token"));
+    }
+  }, []);
 
   const [banner, setBanner] = useState({
     titleBn: "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি",
@@ -84,35 +103,48 @@ export default function AdminPanelPage() {
     return (
       <div className="max-w-[420px] mx-auto px-4 py-16">
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            if (pin === "3600") setUnlocked(true);
-            else showToast("ভুল পিন! ডেমো পিন: 3600");
+            setVerifying(true);
+            try {
+              await verifyToken(adminToken);
+              sessionStorage.setItem("dh360-admin-token", adminToken);
+              setUnlocked(true);
+            } catch (err) {
+              showToast(
+                err instanceof Error && err.message.includes("not configured")
+                  ? "সার্ভারে ADMIN_API_TOKEN সেট করা নেই — অ্যাডমিন লক করা আছে।"
+                  : "ভুল অ্যাডমিন টোকেন!"
+              );
+            } finally {
+              setVerifying(false);
+            }
           }}
           className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 shadow-sm flex flex-col gap-4"
         >
           <div className="flex items-center gap-2.5 text-[#008A78]">
             <Lock className="w-6 h-6" />
             <h1 className="font-bold text-[#09283C] text-[22px]">
-              Admin 2FA Verification
+              Admin Login
             </h1>
           </div>
           <p className="text-[#64748B] text-[14px]">
-            প্রবেশ করতে অ্যাডমিন পিন দিন (ডেমো পিন: <strong className="text-[#09283C]">3600</strong>)
+            প্রবেশ করতে সার্ভারে সেট করা অ্যাডমিন টোকেন দিন।
           </p>
           <input
             type="password"
             required
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            placeholder="পিন লিখুন (3600)"
+            value={adminToken}
+            onChange={(e) => setAdminToken(e.target.value)}
+            placeholder="অ্যাডমিন টোকেন"
+            autoComplete="current-password"
             className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px]"
           />
           <button
             type="submit"
             className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[15px] min-h-[44px] rounded-[10px] cursor-pointer"
           >
-            প্রবেশ করুন
+            {verifying ? "যাচাই হচ্ছে..." : "প্রবেশ করুন"}
           </button>
         </form>
       </div>
@@ -142,7 +174,7 @@ export default function AdminPanelPage() {
               Digital Help 360 — Super Admin
             </h1>
             <p className="text-[#64748B] text-[13px]">
-              Role-Based Access Control (RBAC) & Audit Enabled
+              Token-protected admin panel
             </p>
           </div>
         </div>
@@ -179,13 +211,12 @@ export default function AdminPanelPage() {
       </div>
 
       {tab === "dashboard" && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: "New Requests", value: "1", color: "text-[#2563EB]" },
-            { label: "Pending / Processing", value: "2", color: "text-[#D97706]" },
-            { label: "Upcoming Deadlines", value: "4", color: "text-[#DC2626]" },
-            { label: "Verified Income", value: "৳500", color: "text-[#16A34A]" },
-            { label: "Pending Dues", value: "৳350", color: "text-[#7C3AED]" },
+            { label: "Total Requests", value: String(applications.length), color: "text-[#2563EB]" },
+            { label: "Pending", value: String(applications.filter((a) => a.status === "pending").length), color: "text-[#D97706]" },
+            { label: "In Progress", value: String(applications.filter((a) => a.status === "in_progress").length), color: "text-[#7C3AED]" },
+            { label: "Completed", value: String(applications.filter((a) => a.status === "completed").length), color: "text-[#16A34A]" },
           ].map((s) => (
             <div key={s.label} className="bg-white border border-[#E2E8F0] rounded-[14px] p-4 shadow-xs">
               <p className="text-[#64748B] text-[13px]">{s.label}</p>
@@ -218,22 +249,33 @@ export default function AdminPanelPage() {
                   <td className="py-3 px-3">
                     <select
                       value={app.status}
-                      onChange={(e) => {
-                        setApplications((prev) =>
-                          prev.map((a) =>
-                            a.id === app.id ? { ...a, status: e.target.value } : a
-                          )
-                        );
-                        showToast("স্ট্যাটাস আপডেট হয়েছে");
+                      onChange={async (e) => {
+                        const nextStatus = e.target.value;
+                        try {
+                          const res = await fetch(`/api/requests/${app.id}`, {
+                            method: "PATCH",
+                            headers: {
+                              "Content-Type": "application/json",
+                              "x-admin-token": adminToken,
+                            },
+                            body: JSON.stringify({ status: nextStatus }),
+                          });
+                          if (!res.ok) throw new Error("update failed");
+                          setApplications((prev) =>
+                            prev.map((a) =>
+                              a.id === app.id ? { ...a, status: nextStatus } : a
+                            )
+                          );
+                          showToast("স্ট্যাটাস আপডেট হয়েছে");
+                        } catch {
+                          showToast("স্ট্যাটাস আপডেট করা যায়নি");
+                        }
                       }}
                       className="border border-[#E2E8F0] rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold bg-[#F5F8FA]"
                     >
-                      <option value="new">New</option>
-                      <option value="documents_needed">Documents Needed</option>
-                      <option value="processing">Processing</option>
-                      <option value="submitted">Submitted</option>
+                      <option value="pending">Pending</option>
+                      <option value="in_progress">In Progress</option>
                       <option value="completed">Completed</option>
-                      <option value="cancelled">Cancelled</option>
                     </select>
                   </td>
                 </tr>
@@ -274,7 +316,7 @@ export default function AdminPanelPage() {
                     setPayments((prev) =>
                       prev.map((x) => (x.id === p.id ? { ...x, status: "verified" } : x))
                     );
-                    showToast("পেমেন্ট ভেরিফাই করা হয়েছে!");
+                    showToast("ডেমো: পেমেন্ট যাচাই এখনো সংযুক্ত নয়।");
                   }}
                   className="bg-[#008A78] text-white font-bold text-[13px] min-h-[38px] px-4 rounded-[8px] cursor-pointer"
                 >
@@ -292,9 +334,22 @@ export default function AdminPanelPage() {
 
       {tab === "banner" && (
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            showToast("হোমপেজ ব্যানার আপডেট হয়েছে!");
+            try {
+              const res = await fetch("/api/trending", {
+                method: "PUT",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-admin-token": adminToken,
+                },
+                body: JSON.stringify(banner),
+              });
+              if (!res.ok) throw new Error("banner update failed");
+              showToast("হোমপেজ ব্যানার আপডেট হয়েছে!");
+            } catch {
+              showToast("ব্যানার আপডেট করা যায়নি");
+            }
           }}
           className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 grid grid-cols-1 md:grid-cols-2 gap-4"
         >
@@ -321,9 +376,9 @@ export default function AdminPanelPage() {
 
       {(tab === "opportunities" || tab === "support" || tab === "logs") && (
         <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 text-[#64748B] text-[15px]">
-          {tab === "opportunities" && "Jobs, Bank Jobs, Admissions & Scholarships manager ready (connected to Supabase opportunities table)."}
-          {tab === "support" && "Support Tickets & WhatsApp (01926801880) quick-reply queue ready."}
-          {tab === "logs" && "Roles: Super Admin, Staff · Activity Logs & Backups enabled via Supabase RLS."}
+          {tab === "opportunities" && "Jobs, Bank Jobs, Admissions & Scholarships manager এখনো সংযুক্ত নয়।"}
+          {tab === "support" && "Support Tickets এখনো সংযুক্ত নয়। WhatsApp: 01926801880"}
+          {tab === "logs" && "Roles, Activity Logs ও Backups এখনো সংযুক্ত নয়।"}
         </div>
       )}
     </div>

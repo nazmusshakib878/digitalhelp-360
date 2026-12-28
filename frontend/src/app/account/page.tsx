@@ -32,20 +32,9 @@ const STATUS_LABELS: Record<CustomerApp["status"], { bn: string; color: string }
 
 export default function AccountPage() {
   const { openBooking, showToast } = useApp();
-  const [loggedInUser, setLoggedInUser] = useState<{ email: string } | null>({
-    email: "customer@digitalhelp360.demo",
-  });
+  const [loggedInUser, setLoggedInUser] = useState<{ email: string } | null>(null);
   const [authForm, setAuthForm] = useState({ email: "", password: "" });
-  const [apps, setApps] = useState<CustomerApp[]>([
-    {
-      id: "APP-2026-01",
-      service: "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি সহায়তা",
-      status: "documents_needed",
-      paymentStatus: "unpaid",
-      amountBdt: 350,
-      documents: ["SSC_Marksheet.pdf"],
-    },
-  ]);
+  const [apps, setApps] = useState<CustomerApp[]>([]);
   const [trxInput, setTrxInput] = useState<Record<string, string>>({});
 
   const handleUploadDoc = (appId: string, fileName: string) => {
@@ -56,7 +45,7 @@ export default function AccountPage() {
           : a
       )
     );
-    showToast(`${fileName} নিরাপদ প্রাইভেট স্টোরেজে আপলোড হয়েছে!`);
+    showToast(`${fileName} — ডেমো: ফাইলটি কোথাও আপলোড হয়নি, শুধু এই পেজে নাম দেখানো হচ্ছে।`);
   };
 
   const handlePaymentSubmit = (appId: string) => {
@@ -67,7 +56,7 @@ export default function AccountPage() {
         a.id === appId ? { ...a, paymentStatus: "pending", trxId: trx } : a
       )
     );
-    showToast("bKash/Nagad TrxID যাচাইয়ের জন্য পাঠানো হয়েছে!");
+    showToast("ডেমো: TrxID কোথাও পাঠানো হয়নি — পেমেন্ট যাচাই এখনো চালু নয়।");
   };
 
   if (!loggedInUser) {
@@ -76,8 +65,7 @@ export default function AccountPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setLoggedInUser({ email: authForm.email });
-            showToast("লগইন সফল হয়েছে!");
+            showToast("অ্যাকাউন্ট লগইন এখনো চালু হয়নি — শীঘ্রই আসছে।");
           }}
           className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 shadow-xs flex flex-col gap-4"
         >
@@ -228,7 +216,7 @@ export default function AccountPage() {
                       <span>TrxID: {app.trxId} ({app.paymentStatus})</span>
                       <button
                         type="button"
-                        onClick={() => showToast("রিসিট ডাউনলোড হচ্ছে...")}
+                        onClick={() => showToast("ডেমো: রিসিট ডাউনলোড এখনো চালু নয়।")}
                         className="inline-flex items-center gap-1 underline cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />

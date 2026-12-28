@@ -32,26 +32,7 @@ const DB_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DB_DIR, "db.json");
 
 const DEFAULT_DB: Database = {
-  requests: [
-    {
-      id: "req-1001",
-      name: "মোঃ রাকিব হাসান",
-      phone: "01711223344",
-      service: "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি আবেদন সহায়তা",
-      note: "কলেজ চয়েস ও অনলাইন ফর্ম পূরণ",
-      status: "pending",
-      createdAt: "2026-12-28T10:30:00.000Z",
-    },
-    {
-      id: "req-1002",
-      name: "সাদিয়া ইসলাম",
-      phone: "01812345678",
-      service: "ব্যাংক চাকরি আবেদন সহায়তা",
-      note: "সমন্বিত ব্যাংক পোর্টাল প্রোফাইল সেটআপ",
-      status: "in_progress",
-      createdAt: "2026-12-28T12:15:00.000Z",
-    },
-  ],
+  requests: [],
   trending: {
     badgeBn: "চলমান ট্রেন্ডিং আবেদন",
     badgeEn: "TRENDING NOW",

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { normalizeBdPhone } from "@/lib/phone";
 
 export function GlobalModals() {
   const {
@@ -38,19 +39,43 @@ export function GlobalModals() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                const phone = normalizeBdPhone(bookForm.phone);
+                if (bookForm.name.trim().length < 2) {
+                  showToast(lang === "bn" ? "সঠিক নাম দিন" : "Please enter your name");
+                  return;
+                }
+                if (!phone) {
+                  showToast(
+                    lang === "bn"
+                      ? "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)"
+                      : "Enter a valid Bangladeshi mobile number (01XXXXXXXXX)"
+                  );
+                  return;
+                }
                 try {
-                  await fetch("/api/requests", {
+                  const res = await fetch("/api/requests", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                      name: bookForm.name,
-                      phone: bookForm.phone,
+                      name: bookForm.name.trim(),
+                      phone,
                       service: bookingTitle,
-                      note: bookForm.note,
+                      note: bookForm.note.trim(),
                     }),
                   });
-                } catch {
-                  // fallback toast still shows
+                  if (!res.ok) {
+                    const data = await res.json().catch(() => null);
+                    throw new Error(data?.error || "Request failed");
+                  }
+                } catch (err) {
+                  showToast(
+                    err instanceof Error && err.message !== "Request failed"
+                      ? err.message
+                      : lang === "bn"
+                        ? "অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন বা WhatsApp-এ যোগাযোগ করুন।"
+                        : "Could not submit. Please try again or contact us on WhatsApp."
+                  );
+                  return;
                 }
                 closeBooking();
                 setBookForm({ name: "", phone: "", note: "" });
@@ -127,9 +152,21 @@ export function GlobalModals() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!normalizeBdPhone(loginPhone)) {
+                  showToast(
+                    lang === "bn"
+                      ? "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)"
+                      : "Enter a valid Bangladeshi mobile number (01XXXXXXXXX)"
+                  );
+                  return;
+                }
                 setLoginOpen(false);
                 setLoginPhone("");
-                showToast(lang === "bn" ? "ডেমো লগইন সফল হয়েছে!" : "Demo login successful!");
+                showToast(
+                  lang === "bn"
+                    ? "OTP লগইন এখনো চালু হয়নি — শীঘ্রই আসছে।"
+                    : "OTP login is not active yet — coming soon."
+                );
               }}
               className="flex flex-col gap-3.5"
             >
