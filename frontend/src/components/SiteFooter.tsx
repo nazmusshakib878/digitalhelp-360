@@ -12,13 +12,14 @@ export function SiteFooter() {
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row justify-between gap-8">
         <div className="max-w-md flex flex-col gap-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="bg-[#008A78] flex items-center justify-center p-1.5 rounded-[8px]">
-              <img
-                src="/assets/brand-icon.svg"
-                alt="Digital Help 360"
-                className="w-5 h-5"
-              />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/logo-icon.svg"
+              alt="Digital Help 360 logo"
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-[9px] shrink-0"
+            />
             <span className="font-[var(--font-inter)] font-bold text-[18px]">
               Digital Help 360
             </span>

@@ -30,6 +30,10 @@ export const metadata: Metadata = {
   description:
     "চাকরি, ব্যাংক জব, ভর্তি আবেদন, প্রফেশনাল সিভি, একাডেমিক ও ডিজিটাল সেবায় বিশ্বস্ত সহায়তা।",
   alternates: { canonical: "/" },
+  icons: {
+    icon: "/icon",
+    apple: "/apple-icon",
+  },
   openGraph: {
     type: "website",
     siteName: "Digital Help 360",
@@ -38,14 +42,14 @@ export const metadata: Metadata = {
     title: "Digital Help 360 — আপনার বিশ্বস্ত ডিজিটাল সেবা সহযোগী",
     description:
       "চাকরি, ব্যাংক জব, ভর্তি আবেদন, প্রফেশনাল সিভি, একাডেমিক ও ডিজিটাল সেবায় বিশ্বস্ত সহায়তা।",
-    images: [{ url: "/assets/admission-banner.jpg", alt: "Digital Help 360" }],
+    images: [{ url: "/opengraph-image", alt: "Digital Help 360 logo" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Digital Help 360 — আপনার বিশ্বস্ত ডিজিটাল সেবা সহযোগী",
     description:
       "চাকরি, ব্যাংক জব, ভর্তি আবেদন, প্রফেশনাল সিভি, একাডেমিক ও ডিজিটাল সেবায় বিশ্বস্ত সহায়তা।",
-    images: ["/assets/admission-banner.jpg"],
+    images: ["/opengraph-image"],
   },
   robots: { index: true, follow: true },
 };

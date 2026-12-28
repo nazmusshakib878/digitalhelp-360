@@ -13,7 +13,6 @@ import {
   ChevronDown,
   Menu,
   Moon,
-  Sparkles,
   Sun,
   User,
   X,
@@ -77,13 +76,14 @@ export function SiteHeader() {
         <div className="max-w-[1320px] mx-auto flex items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 shrink-0 min-w-0">
-            <div className="bg-[#008A78] flex items-center justify-center p-1.5 sm:p-2 rounded-[9px] shrink-0">
-              <img
-                src="/assets/brand-icon.svg"
-                alt="Digital Help 360"
-                className="w-5 h-5 sm:w-6 sm:h-6"
-              />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/logo-icon.svg"
+              alt="Digital Help 360 logo"
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-[9px] shrink-0"
+            />
             <div className="flex flex-col leading-tight min-w-0">
               <span className="font-[var(--font-inter)] font-bold text-[#09283C] dark:text-white text-[15px] sm:text-[18px] truncate">
                 Digital Help 360
