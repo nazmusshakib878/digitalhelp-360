@@ -842,8 +842,9 @@ export default function AdminPanelPage() {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">WhatsApp নম্বর</span>
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">WhatsApp নম্বর *</span>
               <input
+                required
                 value={manualForm.whatsapp}
                 onChange={(e) => setManualForm({ ...manualForm, whatsapp: e.target.value })}
                 placeholder="01XXXXXXXXX"

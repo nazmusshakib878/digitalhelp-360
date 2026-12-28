@@ -21,12 +21,26 @@ import {
   notifyOwnerNewOrder,
   whatsappNotificationConfigured,
 } from "@/lib/notify-owner";
+import { checkBotSignals, checkOrderHistory } from "@/lib/anti-fake";
 import {
   documentStorageAvailable,
   signedDocumentUrl,
   uploadOrderDocuments,
   verifyDocumentRefs,
 } from "@/lib/documents";
+
+// Best-effort per-IP rate limit (serverless instances are ephemeral;
+// per-WhatsApp-number limit below is durable via stored orders).
+const ipHits = new Map<string, number[]>();
+function ipRateLimited(req: Request): boolean {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const hits = (ipHits.get(ip) ?? []).filter((t) => now - t < 60 * 60 * 1000);
+  hits.push(now);
+  ipHits.set(ip, hits);
+  return hits.length > 10;
+}
 
 export async function GET(req: Request) {
   const denied = requireAdmin(req);
@@ -102,6 +116,32 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
   const input = validation.value;
+
+  const botError = checkBotSignals(body, new Date());
+  if (botError) {
+    return NextResponse.json({ error: botError }, { status: 400 });
+  }
+  if (ipRateLimited(req)) {
+    return NextResponse.json(
+      { error: "অনেক অর্ডার এসেছে — কিছুক্ষণ পরে আবার চেষ্টা করুন" },
+      { status: 429 }
+    );
+  }
+  // Durable anti-fake: per-WhatsApp rate + duplicate pending (24h).
+  try {
+    const history = await listRequests();
+    const historyError = checkOrderHistory(
+      history,
+      input.whatsapp,
+      input.serviceId || input.serviceTitle,
+      new Date()
+    );
+    if (historyError) {
+      return NextResponse.json({ error: historyError }, { status: 429 });
+    }
+  } catch {
+    // History unavailable: other checks still apply, order not blocked.
+  }
 
   const fileError = validateFiles(files);
   if (fileError) {

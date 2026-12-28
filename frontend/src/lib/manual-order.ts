@@ -122,8 +122,7 @@ export function manualAccounting(
 }
 
 /**
- * Validate an admin manual-order payload. WhatsApp number is optional
- * but must be a valid BD mobile if given. Work/service is free text
+ * Validate an admin manual-order payload. WhatsApp number is required and must be a valid BD mobile. Work/service is free text
  * typed by the admin. Delivery date+time is required. Legacy mobile /
  * advance fields from old clients are ignored.
  */
@@ -142,13 +141,9 @@ export function validateManualOrderPayload(
     return { ok: false, error: "কাস্টমারের সঠিক নাম দিন (২–১০০ অক্ষর)" };
   }
 
-  let whatsapp = "";
-  if (str(body.whatsapp)) {
-    const normalized = normalizeBdPhone(str(body.whatsapp));
-    if (!normalized) {
-      return { ok: false, error: "WhatsApp নম্বরটি সঠিক নয় (01XXXXXXXXX)" };
-    }
-    whatsapp = normalized;
+  const whatsapp = normalizeBdPhone(str(body.whatsapp));
+  if (!whatsapp) {
+    return { ok: false, error: "WhatsApp নম্বর অবশ্যই দিতে হবে (01XXXXXXXXX)" };
   }
 
   const serviceTitle = str(body.service);

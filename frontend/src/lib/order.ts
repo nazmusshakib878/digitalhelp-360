@@ -1,4 +1,5 @@
 import { normalizeBdPhone } from "./phone.ts";
+import { isFakeName, isFakePhone } from "./anti-fake.ts";
 
 /**
  * Shared order-form definitions + validation (client and server).
@@ -251,16 +252,16 @@ export function validateOrderPayload(
     };
   }
 
-  let whatsapp = "";
-  if (str(body.whatsapp)) {
-    const normalized = normalizeBdPhone(str(body.whatsapp));
-    if (!normalized) {
-      return {
-        ok: false,
-        error: "WhatsApp নম্বরটি সঠিক বাংলাদেশি মোবাইল নম্বর নয় (01XXXXXXXXX)",
-      };
-    }
-    whatsapp = normalized;
+  if (isFakeName(name) || isFakePhone(phone)) {
+    return { ok: false, error: "সঠিক নাম ও মোবাইল নম্বর দিন — ভুয়া তথ্যে অর্ডার হবে না" };
+  }
+  // WhatsApp number is REQUIRED for every order (owner confirms there).
+  const whatsapp = normalizeBdPhone(str(body.whatsapp));
+  if (!whatsapp || isFakePhone(whatsapp)) {
+    return {
+      ok: false,
+      error: "WhatsApp নম্বর অবশ্যই দিতে হবে — সঠিক বাংলাদেশি নম্বর দিন (01XXXXXXXXX)",
+    };
   }
 
   const email = str(body.email);
