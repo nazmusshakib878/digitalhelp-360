@@ -13,7 +13,7 @@
 
 export const OWNER_WHATSAPP_PHONE = "8801926801880";
 const ADMIN_URL = "https://digitalhelp-360.vercel.app/admin";
-const TIMEOUT_MS = 5000;
+const TIMEOUT_MS = 10000;
 
 export interface OwnerNotificationOrder {
   service: string;
@@ -118,7 +118,13 @@ export function buildWhatabotRequest(
     url: "https://api.whatabot.io/Whatsapp/RequestSendMessage",
     init: {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        // Whatabot sits behind Cloudflare; a browser-like UA avoids 403/1010.
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+        Accept: "*/*",
+      },
       body: JSON.stringify({
         ApiKey: apiKey,
         Text: compact,
@@ -181,13 +187,29 @@ async function sendOne(
   fetchFn: typeof fetch
 ): Promise<boolean> {
   if (!request) return false;
-  try {
-    const res = await fetchFn(request.url, request.init);
-    return res.ok;
-  } catch (err) {
-    console.error(`Owner notification failed (${channel}):`, err);
-    return false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetchFn(request.url, request.init);
+      const body = (await res.text().catch(() => "")).slice(0, 200);
+      if (res.ok) {
+        console.log(`Owner notification sent (${channel}): ${res.status} ${body}`);
+        return true;
+      }
+      console.error(
+        `Owner notification rejected (${channel}): ${res.status} ${body}`
+      );
+      // Whatabot allows 1 call / 5s; retry once after quota window.
+      if (res.status === 429 && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 6000));
+        continue;
+      }
+      return false;
+    } catch (err) {
+      console.error(`Owner notification failed (${channel}):`, err);
+      return false;
+    }
   }
+  return false;
 }
 
 /**
