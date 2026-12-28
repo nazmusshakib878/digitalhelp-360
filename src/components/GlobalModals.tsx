@@ -36,8 +36,22 @@ export function GlobalModals() {
             onClick={(e) => e.stopPropagation()}
           >
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
+                try {
+                  await fetch("/api/requests", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      name: bookForm.name,
+                      phone: bookForm.phone,
+                      service: bookingTitle,
+                      note: bookForm.note,
+                    }),
+                  });
+                } catch {
+                  // fallback toast still shows
+                }
                 closeBooking();
                 setBookForm({ name: "", phone: "", note: "" });
                 showToast(

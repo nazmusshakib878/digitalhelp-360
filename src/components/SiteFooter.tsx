@@ -47,6 +47,9 @@ export function SiteFooter() {
             <Link href="/support" className="text-[#CBD5E1] hover:text-white text-[14px]">
               {lang === "bn" ? "কাস্টমার সাপোর্ট" : "Customer Support"}
             </Link>
+            <Link href="/admin" className="text-[#20C8AB] hover:text-white font-bold text-[14px]">
+              {lang === "bn" ? "অ্যাডমিন প্যানেল" : "Admin Panel"}
+            </Link>
           </div>
 
           <div className="flex flex-col gap-2.5">
