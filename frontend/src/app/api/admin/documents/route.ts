@@ -22,7 +22,8 @@ export async function GET(req: Request) {
   if (!result || result.statusCode !== 200 || !result.stream) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
-  const fileName = pathname.split("/").pop() || "document";
+  const rawName = pathname.split("/").pop() || "document";
+  const fileName = rawName.replace(/^[0-9a-f]{8}-[0-9a-f-]{27,}-/i, "") || rawName;
   return new NextResponse(result.stream, {
     headers: {
       "Content-Type": result.blob.contentType || "application/octet-stream",
