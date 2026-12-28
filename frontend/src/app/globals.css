@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+h1, h2, h3 {
+  font-family: var(--font-bangla-heading), var(--font-noto-sans-bengali), sans-serif;
+}
+
+/* Global dark mode surface, border, and text overrides for consistent Day/Night theming */
+.dark .bg-white {
+  background-color: #112434;
+}
+.dark .bg-\[\#F5F8FA\] {
+  background-color: #0B1924;
+}
+.dark .border-\[\#E2E8F0\] {
+  border-color: #1E3A50;
+}
+.dark .text-\[\#09283C\],
+.dark .text-\[\#10283D\] {
+  color: #F1F5F9;
+}
+.dark .text-\[\#64748B\] {
+  color: #CBD5E1;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #94A3B8;
+}
