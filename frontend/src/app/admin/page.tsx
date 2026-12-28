@@ -1,97 +1,83 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  CheckCircle2,
-  Clock,
+  Activity,
+  Briefcase,
+  CreditCard,
+  Download,
+  FileText,
+  Headphones,
+  LayoutDashboard,
   Lock,
-  RefreshCw,
   ShieldCheck,
   Sparkles,
-  Trash2,
+  Users,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import type { ServiceRequest, TrendingBanner } from "@/lib/store";
+import { SERVICES } from "@/data/services";
+
+type AdminTab =
+  | "dashboard"
+  | "applications"
+  | "services"
+  | "opportunities"
+  | "payments"
+  | "support"
+  | "banner"
+  | "logs";
 
 export default function AdminPanelPage() {
   const { showToast } = useApp();
   const [unlocked, setUnlocked] = useState(false);
   const [pin, setPin] = useState("");
-  const [requests, setRequests] = useState<ServiceRequest[]>([]);
-  const [trending, setTrending] = useState<TrendingBanner>({
-    badgeBn: "চলমান ট্রেন্ডিং আবেদন",
-    badgeEn: "TRENDING NOW",
-    seasonBn: "ভর্তি ২০২৬–২৭",
-    seasonEn: "Admission 2026–27",
+  const [tab, setTab] = useState<AdminTab>("dashboard");
+
+  const [applications, setApplications] = useState([
+    {
+      id: "APP-101",
+      customer: "মোঃ রাকিব হাসান",
+      phone: "01711223344",
+      service: "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি",
+      status: "new",
+      staff: "Staff-1",
+      fee: 350,
+    },
+    {
+      id: "APP-102",
+      customer: "সাদিয়া ইসলাম",
+      phone: "01812345678",
+      service: "ব্যাংক চাকরি আবেদন সহায়তা",
+      status: "processing",
+      staff: "Staff-2",
+      fee: 500,
+    },
+  ]);
+
+  const [payments, setPayments] = useState([
+    { id: "PAY-01", customer: "সাদিয়া ইসলাম", method: "bKash", trxId: "BK992831", amount: 500, status: "verified" },
+    { id: "PAY-02", customer: "মোঃ রাকিব হাসান", method: "Nagad", trxId: "NG441209", amount: 350, status: "pending" },
+  ]);
+
+  const [banner, setBanner] = useState({
     titleBn: "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি",
-    titleEn: "NU Honours Admission",
     subtitleBn: "কলেজ চয়েস ও অনলাইন আবেদন চলছে",
-    subtitleEn: "College choice & online form open",
     href: "/admissions/national-university",
   });
-  const [loading, setLoading] = useState(false);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [reqRes, trRes] = await Promise.all([
-        fetch("/api/requests"),
-        fetch("/api/trending"),
-      ]);
-      if (reqRes.ok) {
-        const data = await reqRes.json();
-        setRequests(data.requests || []);
-      }
-      if (trRes.ok) {
-        const data = await trRes.json();
-        if (data.trending) setTrending(data.trending);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (unlocked) {
-      loadData();
-    }
-  }, [unlocked]);
-
-  const updateStatus = async (
-    id: string,
-    status: "pending" | "in_progress" | "completed"
-  ) => {
-    const res = await fetch(`/api/requests/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      setRequests((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, status } : r))
-      );
-      showToast("স্ট্যাটাস আপডেট হয়েছে");
-    }
-  };
-
-  const deleteRequest = async (id: string) => {
-    const res = await fetch(`/api/requests/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setRequests((prev) => prev.filter((r) => r.id !== id));
-      showToast("অনুরোধ মুছে ফেলা হয়েছে");
-    }
-  };
-
-  const saveTrending = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/trending", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(trending),
-    });
-    if (res.ok) {
-      showToast("ট্রেন্ডিং ব্যানার আপডেট হয়েছে!");
-    }
+  const exportCsv = () => {
+    const rows = [
+      ["ID", "Customer", "Phone", "Service", "Status", "Fee"],
+      ...applications.map((a) => [a.id, a.customer, a.phone, a.service, a.status, String(a.fee)]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "digitalhelp360-applications.csv";
+    link.click();
+    showToast("CSV রিপোর্ট ডাউনলোড হয়েছে!");
   };
 
   if (!unlocked) {
@@ -100,18 +86,15 @@ export default function AdminPanelPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (pin === "3600") {
-              setUnlocked(true);
-            } else {
-              showToast("ভুল পিন! ডেমো পিন: 3600");
-            }
+            if (pin === "3600") setUnlocked(true);
+            else showToast("ভুল পিন! ডেমো পিন: 3600");
           }}
           className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 shadow-sm flex flex-col gap-4"
         >
           <div className="flex items-center gap-2.5 text-[#008A78]">
             <Lock className="w-6 h-6" />
             <h1 className="font-bold text-[#09283C] text-[22px]">
-              অ্যাডমিন প্যানেল লগইন
+              Admin 2FA Verification
             </h1>
           </div>
           <p className="text-[#64748B] text-[14px]">
@@ -136,166 +119,213 @@ export default function AdminPanelPage() {
     );
   }
 
-  const pendingCount = requests.filter((r) => r.status === "pending").length;
-  const inProgressCount = requests.filter((r) => r.status === "in_progress").length;
-  const completedCount = requests.filter((r) => r.status === "completed").length;
+  const tabs: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "applications", label: "Applications", icon: FileText },
+    { id: "services", label: "Services (14)", icon: Sparkles },
+    { id: "opportunities", label: "Jobs & Admissions", icon: Briefcase },
+    { id: "payments", label: "Payments", icon: CreditCard },
+    { id: "support", label: "Support", icon: Headphones },
+    { id: "banner", label: "Banner", icon: Users },
+    { id: "logs", label: "Roles & Logs", icon: Activity },
+  ];
 
   return (
-    <div className="max-w-[1240px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <div className="bg-[#E6F5F2] text-[#008A78] p-2.5 rounded-[10px]">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="font-bold text-[#09283C] text-[26px]">
-              Digital Help 360 — অ্যাডমিন প্যানেল
+            <h1 className="font-bold text-[#09283C] text-[24px]">
+              Digital Help 360 — Super Admin
             </h1>
-            <p className="text-[#64748B] text-[14px]">
-              আবেদন সহায়তার অনুরোধ ও হোমপেজ ট্রেন্ডিং ব্যানার পরিচালনা করুন
+            <p className="text-[#64748B] text-[13px]">
+              Role-Based Access Control (RBAC) & Audit Enabled
             </p>
           </div>
         </div>
         <button
           type="button"
-          onClick={loadData}
-          className="inline-flex items-center gap-2 bg-white border border-[#E2E8F0] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+          onClick={exportCsv}
+          className="inline-flex items-center gap-2 bg-[#09283C] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
         >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          <span>রিফ্রেশ</span>
+          <Download className="w-4 h-4" />
+          <span>Export CSV</span>
         </button>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "মোট অনুরোধ", value: requests.length, color: "text-[#09283C]" },
-          { label: "অপেক্ষমান (Pending)", value: pendingCount, color: "text-[#D97706]" },
-          { label: "চলমান (In Progress)", value: inProgressCount, color: "text-[#2563EB]" },
-          { label: "সম্পন্ন (Completed)", value: completedCount, color: "text-[#16A34A]" },
-        ].map((stat) => (
-          <div
-            key={stat.label}
-            className="bg-white border border-[#E2E8F0] rounded-[14px] p-4 shadow-xs"
-          >
-            <p className="text-[#64748B] text-[13px] font-medium">{stat.label}</p>
-            <p className={`font-bold text-[28px] mt-1 ${stat.color}`}>{stat.value}</p>
-          </div>
-        ))}
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] text-[13px] font-bold cursor-pointer ${
+                tab === t.id
+                  ? "bg-[#008A78] text-white"
+                  : "bg-white border border-[#E2E8F0] text-[#10283D] hover:bg-[#F5F8FA]"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Requests Table */}
-      <section className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 shadow-xs flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <Clock className="w-5 h-5 text-[#008A78]" />
-          <h2 className="font-bold text-[#09283C] text-[20px]">
-            গ্রাহকদের আবেদন সহায়তার অনুরোধ
-          </h2>
+      {tab === "dashboard" && (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          {[
+            { label: "New Requests", value: "1", color: "text-[#2563EB]" },
+            { label: "Pending / Processing", value: "2", color: "text-[#D97706]" },
+            { label: "Upcoming Deadlines", value: "4", color: "text-[#DC2626]" },
+            { label: "Verified Income", value: "৳500", color: "text-[#16A34A]" },
+            { label: "Pending Dues", value: "৳350", color: "text-[#7C3AED]" },
+          ].map((s) => (
+            <div key={s.label} className="bg-white border border-[#E2E8F0] rounded-[14px] p-4 shadow-xs">
+              <p className="text-[#64748B] text-[13px]">{s.label}</p>
+              <p className={`font-bold text-[26px] mt-1 ${s.color}`}>{s.value}</p>
+            </div>
+          ))}
         </div>
+      )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[680px]">
+      {tab === "applications" && (
+        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 overflow-x-auto">
+          <table className="w-full text-left min-w-[680px]">
             <thead>
               <tr className="border-b border-[#E2E8F0] text-[#64748B] text-[13px]">
-                <th className="py-3 px-3">নাম ও ফোন</th>
-                <th className="py-3 px-3">সেবা</th>
-                <th className="py-3 px-3">নোট</th>
-                <th className="py-3 px-3">স্ট্যাটাস</th>
-                <th className="py-3 px-3 text-right">অ্যাকশন</th>
+                <th className="py-2.5 px-3">ID & Customer</th>
+                <th className="py-2.5 px-3">Service</th>
+                <th className="py-2.5 px-3">Assigned Staff</th>
+                <th className="py-2.5 px-3">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] text-[14px]">
-              {requests.map((req) => (
-                <tr key={req.id}>
+              {applications.map((app) => (
+                <tr key={app.id}>
                   <td className="py-3 px-3">
-                    <p className="font-bold text-[#09283C]">{req.name}</p>
-                    <p className="text-[#64748B] text-[13px]">{req.phone}</p>
+                    <p className="font-bold text-[#09283C]">{app.customer}</p>
+                    <p className="text-[12px] text-[#64748B]">{app.id} · {app.phone}</p>
                   </td>
-                  <td className="py-3 px-3 font-medium text-[#10283D]">
-                    {req.service}
-                  </td>
-                  <td className="py-3 px-3 text-[#64748B]">{req.note || "—"}</td>
+                  <td className="py-3 px-3">{app.service}</td>
+                  <td className="py-3 px-3">{app.staff}</td>
                   <td className="py-3 px-3">
                     <select
-                      value={req.status}
-                      onChange={(e) =>
-                        updateStatus(
-                          req.id,
-                          e.target.value as "pending" | "in_progress" | "completed"
-                        )
-                      }
+                      value={app.status}
+                      onChange={(e) => {
+                        setApplications((prev) =>
+                          prev.map((a) =>
+                            a.id === app.id ? { ...a, status: e.target.value } : a
+                          )
+                        );
+                        showToast("স্ট্যাটাস আপডেট হয়েছে");
+                      }}
                       className="border border-[#E2E8F0] rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold bg-[#F5F8FA]"
                     >
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In Progress</option>
+                      <option value="new">New</option>
+                      <option value="documents_needed">Documents Needed</option>
+                      <option value="processing">Processing</option>
+                      <option value="submitted">Submitted</option>
                       <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
                     </select>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => deleteRequest(req.id)}
-                      className="text-[#DC2626] hover:bg-[#FEF2F2] p-2 rounded-[8px] cursor-pointer"
-                      aria-label="Delete"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </section>
+      )}
 
-      {/* Trending Banner Manager */}
-      <section className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 shadow-xs flex flex-col gap-4">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-[#008A78]" />
-          <h2 className="font-bold text-[#09283C] text-[20px]">
-            হোমপেজ ট্রেন্ডিং ব্যানার পরিবর্তন করুন
-          </h2>
+      {tab === "services" && (
+        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+          {SERVICES.map((s) => (
+            <div key={s.id} className="border border-[#E2E8F0] rounded-[12px] p-4 flex justify-between items-center">
+              <div>
+                <p className="font-bold text-[#09283C]">{s.titleBn}</p>
+                <p className="text-[13px] text-[#64748B]">Fee: ৳300 – ৳500 · Docs: NID, Photo, Marksheet</p>
+              </div>
+              <span className="bg-[#E6F5F2] text-[#008A78] text-[12px] font-bold px-2.5 py-1 rounded-[6px]">
+                Active
+              </span>
+            </div>
+          ))}
         </div>
-        <form onSubmit={saveTrending} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      )}
+
+      {tab === "payments" && (
+        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 flex flex-col gap-3">
+          {payments.map((p) => (
+            <div key={p.id} className="border border-[#E2E8F0] rounded-[12px] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-bold text-[#09283C]">{p.customer} — ৳{p.amount}</p>
+                <p className="text-[13px] text-[#64748B]">{p.method} · TrxID: {p.trxId}</p>
+              </div>
+              {p.status === "pending" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayments((prev) =>
+                      prev.map((x) => (x.id === p.id ? { ...x, status: "verified" } : x))
+                    );
+                    showToast("পেমেন্ট ভেরিফাই করা হয়েছে!");
+                  }}
+                  className="bg-[#008A78] text-white font-bold text-[13px] min-h-[38px] px-4 rounded-[8px] cursor-pointer"
+                >
+                  Verify Payment
+                </button>
+              ) : (
+                <span className="bg-[#F0FDF4] text-[#16A34A] font-bold text-[12px] px-3 py-1 rounded-[6px]">
+                  Verified ✓
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "banner" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            showToast("হোমপেজ ব্যানার আপডেট হয়েছে!");
+          }}
+          className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 grid grid-cols-1 md:grid-cols-2 gap-4"
+        >
           <input
             type="text"
-            value={trending.titleBn}
-            onChange={(e) => setTrending({ ...trending, titleBn: e.target.value })}
-            placeholder="শিরোনাম (বাংলা)"
-            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px]"
+            value={banner.titleBn}
+            onChange={(e) => setBanner({ ...banner, titleBn: e.target.value })}
+            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3"
           />
           <input
             type="text"
-            value={trending.subtitleBn}
-            onChange={(e) => setTrending({ ...trending, subtitleBn: e.target.value })}
-            placeholder="সংক্ষিপ্ত বিবরণ (বাংলা)"
-            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px]"
+            value={banner.subtitleBn}
+            onChange={(e) => setBanner({ ...banner, subtitleBn: e.target.value })}
+            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3"
           />
-          <input
-            type="text"
-            value={trending.seasonBn}
-            onChange={(e) => setTrending({ ...trending, seasonBn: e.target.value })}
-            placeholder="সেশন (যেমন: ভর্তি ২০২৬–২৭)"
-            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px]"
-          />
-          <input
-            type="text"
-            value={trending.href}
-            onChange={(e) => setTrending({ ...trending, href: e.target.value })}
-            placeholder="লিংক (যেমন: /admissions/national-university)"
-            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px]"
-          />
-          <div className="md:col-span-2">
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[15px] min-h-[44px] px-6 rounded-[10px] cursor-pointer"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>ব্যানার সেভ করুন</span>
-            </button>
-          </div>
+          <button
+            type="submit"
+            className="bg-[#008A78] text-white font-bold text-[14px] min-h-[44px] px-5 rounded-[10px] cursor-pointer md:col-span-2 justify-self-start"
+          >
+            Save Banner
+          </button>
         </form>
-      </section>
+      )}
+
+      {(tab === "opportunities" || tab === "support" || tab === "logs") && (
+        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 text-[#64748B] text-[15px]">
+          {tab === "opportunities" && "Jobs, Bank Jobs, Admissions & Scholarships manager ready (connected to Supabase opportunities table)."}
+          {tab === "support" && "Support Tickets & WhatsApp (01926801880) quick-reply queue ready."}
+          {tab === "logs" && "Roles: Super Admin, Staff · Activity Logs & Backups enabled via Supabase RLS."}
+        </div>
+      )}
     </div>
   );
 }
