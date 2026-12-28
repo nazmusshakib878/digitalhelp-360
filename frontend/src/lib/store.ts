@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { del, get, list, put } from "@vercel/blob";
 import { normalizeRequestStatus, type RequestStatus } from "@/lib/status";
 import type { DocumentMeta } from "@/lib/order";
 
@@ -83,14 +84,20 @@ const TRENDING_KEYS = Object.keys(DEFAULT_TRENDING) as (keyof TrendingBanner)[];
 export class StoreUnavailableError extends Error {
   constructor() {
     super(
-      "No durable storage configured. Set SUPABASE_URL and " +
-        "SUPABASE_SERVICE_ROLE_KEY (see frontend/supabase/schema.sql)."
+      "No durable storage configured. Connect a private Vercel Blob " +
+        "store (BLOB_READ_WRITE_TOKEN) or set SUPABASE_URL and " +
+        "SUPABASE_SERVICE_ROLE_KEY."
     );
     this.name = "StoreUnavailableError";
   }
 }
 
-export type StorageMode = "supabase" | "file" | "unavailable";
+export type StorageMode = "supabase" | "blob" | "file" | "unavailable";
+
+/** Vercel Blob (private store) configured via BLOB_READ_WRITE_TOKEN. */
+export function blobConfigured(): boolean {
+  return Boolean((process.env.BLOB_READ_WRITE_TOKEN || "").trim());
+}
 
 export type SupabaseConfig = { url: string; serviceRoleKey: string };
 
@@ -110,8 +117,73 @@ function isEphemeralProduction(): boolean {
 
 export function storageMode(): StorageMode {
   if (supabaseConfig()) return "supabase";
+  if (blobConfigured()) return "blob";
   return isEphemeralProduction() ? "unavailable" : "file";
 }
+
+/* ------------------------------------------------------------------ */
+/* Vercel Blob (private store) backend                                 */
+/* One private JSON blob per order: orders/<id>.json — no shared-file  */
+/* race, never a public URL. Documents live under documents/<id>/.     */
+/* ------------------------------------------------------------------ */
+
+const ORDER_PREFIX = "orders/";
+const TRENDING_PATH = "settings/trending.json";
+
+function orderPath(id: string): string {
+  return `${ORDER_PREFIX}${id}.json`;
+}
+
+async function blobReadJson<T>(pathname: string): Promise<T | null> {
+  const result = await get(pathname, { access: "private", useCache: false });
+  if (!result || result.statusCode !== 200 || !result.stream) return null;
+  const text = await new Response(result.stream).text();
+  return JSON.parse(text) as T;
+}
+
+async function blobWriteJson(
+  pathname: string,
+  value: unknown,
+  allowOverwrite: boolean
+): Promise<void> {
+  await put(pathname, JSON.stringify(value), {
+    access: "private",
+    contentType: "application/json",
+    addRandomSuffix: false,
+    allowOverwrite,
+    cacheControlMaxAge: 0,
+  });
+}
+
+async function blobListRequests(): Promise<ServiceRequest[]> {
+  const pathnames: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix: ORDER_PREFIX, limit: 1000, cursor });
+    for (const blob of page.blobs) {
+      if (blob.pathname.endsWith(".json")) pathnames.push(blob.pathname);
+    }
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  const requests: ServiceRequest[] = [];
+  for (let i = 0; i < pathnames.length; i += 20) {
+    const batch = await Promise.all(
+      pathnames.slice(i, i + 20).map(async (pathname) => {
+        try {
+          return await blobReadJson<ServiceRequest>(pathname);
+        } catch (err) {
+          console.error(`Failed to read order blob ${pathname}:`, err);
+          return null;
+        }
+      })
+    );
+    for (const r of batch) if (r && r.id) requests.push(r);
+  }
+  return requests
+    .map((r) => ({ ...r, status: normalizeRequestStatus(r.status) ?? "pending" }))
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
+
 
 /* ------------------------------------------------------------------ */
 /* Supabase (PostgREST) backend                                        */
@@ -257,6 +329,7 @@ export async function listRequests(): Promise<ServiceRequest[]> {
       return rows.map(rowToRequest);
     }
   }
+  if (blobConfigured()) return blobListRequests();
   if (isEphemeralProduction()) return [];
   return readFileDb().requests.map((r) => ({
     ...r,
@@ -355,6 +428,17 @@ export async function createRequest(
       return rows[0] ? { ...request, note: summary } : request;
     }
   }
+  if (blobConfigured()) {
+    try {
+      await blobWriteJson(orderPath(request.id), request, false);
+    } catch {
+      // Idempotent retry: same order id already saved.
+      const existing = await blobReadJson<ServiceRequest>(orderPath(request.id));
+      if (existing) return existing;
+      throw new Error("Failed to save order to Blob storage");
+    }
+    return request;
+  }
   if (isEphemeralProduction()) throw new StoreUnavailableError();
   const db = readFileDb();
   db.requests.unshift(request);
@@ -392,6 +476,13 @@ export async function updateRequestStatus(
     }
     return rows[0] ? rowToRequest(rows[0]) : null;
   }
+  if (blobConfigured()) {
+    const found = await blobReadJson<ServiceRequest>(orderPath(id));
+    if (!found) return null;
+    found.status = status;
+    await blobWriteJson(orderPath(id), found, true);
+    return found;
+  }
   if (isEphemeralProduction()) throw new StoreUnavailableError();
   const db = readFileDb();
   const found = db.requests.find((r) => r.id === id);
@@ -410,6 +501,21 @@ export async function deleteRequest(id: string): Promise<boolean> {
       { method: "DELETE", prefer: "return=representation" }
     );
     return rows.length > 0;
+  }
+  if (blobConfigured()) {
+    const found = await blobReadJson<ServiceRequest>(orderPath(id));
+    if (!found) return false;
+    await del(orderPath(id));
+    // Best effort: remove the order's private document blobs too.
+    try {
+      const docs = await list({ prefix: `documents/${id}/`, limit: 1000 });
+      if (docs.blobs.length > 0) {
+        await del(docs.blobs.map((b) => b.pathname));
+      }
+    } catch (err) {
+      console.error(`Failed to delete documents for order ${id}:`, err);
+    }
+    return true;
   }
   if (isEphemeralProduction()) throw new StoreUnavailableError();
   const db = readFileDb();
@@ -439,6 +545,10 @@ async function getTrendingStrict(): Promise<TrendingBanner> {
     );
     return sanitizeTrending(rows[0]?.value);
   }
+  if (blobConfigured()) {
+    const stored = await blobReadJson<Partial<TrendingBanner>>(TRENDING_PATH);
+    return sanitizeTrending(stored);
+  }
   if (isEphemeralProduction()) return { ...DEFAULT_TRENDING };
   return readFileDb().trending;
 }
@@ -458,6 +568,11 @@ export async function updateTrending(
         updated_at: new Date().toISOString(),
       },
     });
+    return next;
+  }
+  if (blobConfigured()) {
+    const next = { ...(await getTrendingStrict()), ...update };
+    await blobWriteJson(TRENDING_PATH, next, true);
     return next;
   }
   if (isEphemeralProduction()) throw new StoreUnavailableError();

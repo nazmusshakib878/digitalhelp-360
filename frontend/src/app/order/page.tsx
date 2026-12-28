@@ -6,7 +6,9 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   BadgeCheck,
+  Check,
   CloudUpload,
+  Copy,
   FileText,
   MessageCircle,
   ShieldCheck,
@@ -21,6 +23,7 @@ import {
   HIGHLIGHT_SERVICE_IDS,
   isHighlightService,
   MAX_FILES,
+  orderWhatsAppMessageBn,
   validateFiles,
   whatsappLink,
 } from "@/lib/order";
@@ -59,6 +62,12 @@ type Confirmation = {
   fileNames: string[];
   documentsUploaded: boolean;
   documentsPendingWhatsApp: boolean;
+  /** True only when the order really saved on the server. */
+  saved: boolean;
+  /** Order must be sent to the owner's WhatsApp to reach us. */
+  whatsappHandoff: boolean;
+  whatsappMessage: string;
+  whatsappSent: boolean;
 };
 
 function formatSize(bytes: number) {
@@ -78,6 +87,7 @@ function OrderForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const orderedServices = useMemo(() => {
@@ -208,20 +218,43 @@ function OrderForm() {
       for (const file of files) form.append("documents", file);
       const res = await fetch("/api/requests", { method: "POST", body: form });
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error || "Request failed");
-
+      // 4xx = validation problem the customer must fix. 5xx / network =
+      // fall through to the WhatsApp handoff below so the order is
+      // never lost.
+      if (!res.ok && res.status < 500) {
+        throw new Error(data?.error || "Request failed");
+      }
+      const saved = res.ok && data?.saved !== false;
       const reference =
-        typeof data?.reference === "string"
+        typeof data?.reference === "string" && data.reference
           ? data.reference
-          : String(data?.request?.id ?? "");
+          : "";
+      const fileNames = files.map((f) => f.name);
       const result: Confirmation = {
         reference,
         serviceTitle: payload.service,
         name: payload.name,
         phone,
-        fileNames: files.map((f) => f.name),
-        documentsUploaded: Boolean(data?.documentsUploaded),
-        documentsPendingWhatsApp: Boolean(data?.documentsPendingWhatsApp),
+        fileNames,
+        documentsUploaded: saved && Boolean(data?.documentsUploaded),
+        documentsPendingWhatsApp:
+          fileNames.length > 0 && !(saved && data?.documentsUploaded),
+        saved,
+        whatsappHandoff: !saved,
+        whatsappMessage: orderWhatsAppMessageBn({
+          reference: reference || undefined,
+          service: payload.service,
+          serviceId: draft.serviceId,
+          name: payload.name,
+          phone,
+          whatsapp: payload.whatsapp,
+          email: payload.email,
+          deadline: payload.deadline,
+          note: payload.note,
+          extraFields: draft.extra,
+          documentNames: fileNames,
+        }),
+        whatsappSent: false,
       };
       // Local order history for the user panel (this browser only).
       try {
@@ -230,7 +263,7 @@ function OrderForm() {
         );
         const list = Array.isArray(existing) ? existing : [];
         const entry = {
-          id: String(data?.request?.id ?? reference),
+          id: String(data?.request?.id ?? (reference || `wa-${Date.now()}`)),
           reference,
           serviceId: draft.serviceId,
           service: payload.service,
@@ -245,6 +278,12 @@ function OrderForm() {
           })),
           extraFields: draft.extra,
           note: payload.note,
+          whatsapp: payload.whatsapp,
+          email: payload.email,
+          deadline: payload.deadline,
+          saved: result.saved,
+          whatsappHandoff: result.whatsappHandoff,
+          whatsappSent: false,
         };
         localStorage.setItem(
           REQUESTS_KEY,
@@ -259,13 +298,38 @@ function OrderForm() {
       setConfirmation(result);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setError(
-        err instanceof Error && err.message !== "Request failed"
-          ? err.message
-          : bn
-            ? "অর্ডার পাঠানো যায়নি। আবার চেষ্টা করুন, অথবা WhatsApp-এ যোগাযোগ করুন।"
-            : "The order could not be sent. Try again, or contact us on WhatsApp."
-      );
+      if (err instanceof Error && err.message !== "Request failed") {
+        setError(err.message);
+      } else {
+        // Network/server failure: do not lose the order — WhatsApp handoff.
+        const fileNames = files.map((f) => f.name);
+        const serviceTitle = service ? service.titleBn : draft.serviceId;
+        setConfirmation({
+          reference: "",
+          serviceTitle,
+          name: draft.name.trim(),
+          phone,
+          fileNames,
+          documentsUploaded: false,
+          documentsPendingWhatsApp: fileNames.length > 0,
+          saved: false,
+          whatsappHandoff: true,
+          whatsappMessage: orderWhatsAppMessageBn({
+            service: serviceTitle,
+            serviceId: draft.serviceId,
+            name: draft.name.trim(),
+            phone,
+            whatsapp: draft.whatsapp.trim(),
+            email: draft.email.trim(),
+            deadline: draft.deadline.trim(),
+            note: draft.note.trim(),
+            extraFields: draft.extra,
+            documentNames: fileNames,
+          }),
+          whatsappSent: false,
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } finally {
       setBusy(false);
     }
@@ -279,9 +343,31 @@ function OrderForm() {
     "bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[16px] p-5 sm:p-6 shadow-xs flex flex-col gap-4";
 
   if (confirmation) {
-    const waMessage = confirmation.documentsPendingWhatsApp
-      ? `আসসালামু আলাইকুম, আমি ${confirmation.name}। “${confirmation.serviceTitle}” অর্ডার করেছি (রেফারেন্স: ${confirmation.reference})। ডকুমেন্টগুলো WhatsApp-এ পাঠাচ্ছি: ${confirmation.fileNames.join(", ")}`
-      : `আসসালামু আলাইকুম, আমি ${confirmation.name}। “${confirmation.serviceTitle}” অর্ডার করেছি (রেফারেন্স: ${confirmation.reference})।`;
+    const waMessage = confirmation.whatsappHandoff
+      ? confirmation.whatsappMessage
+      : confirmation.documentsPendingWhatsApp
+        ? `আসসালামু আলাইকুম, আমি ${confirmation.name}। “${confirmation.serviceTitle}” অর্ডার করেছি (রেফারেন্স: ${confirmation.reference})। ডকুমেন্টগুলো WhatsApp-এ পাঠাচ্ছি: ${confirmation.fileNames.join(", ")}`
+        : `আসসালামু আলাইকুম, আমি ${confirmation.name}। “${confirmation.serviceTitle}” অর্ডার করেছি (রেফারেন্স: ${confirmation.reference})।`;
+    const markWhatsAppSent = () => {
+      setConfirmation((prev) => (prev ? { ...prev, whatsappSent: true } : prev));
+      try {
+        const list = JSON.parse(localStorage.getItem(REQUESTS_KEY) || "[]");
+        if (Array.isArray(list)) {
+          localStorage.setItem(
+            REQUESTS_KEY,
+            JSON.stringify(
+              list.map((r) =>
+                r && (r.reference === confirmation.reference || !confirmation.reference)
+                  ? { ...r, whatsappSent: true }
+                  : r
+              )
+            )
+          );
+        }
+      } catch {
+        // best effort
+      }
+    };
     return (
       <div className="max-w-[760px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
         <section className={cardClass}>
@@ -291,12 +377,22 @@ function OrderForm() {
             </span>
             <div>
               <h1 className="font-bold text-[#09283C] dark:text-white text-[24px]">
-                {bn ? "অর্ডার জমা হয়েছে!" : "Order submitted!"}
+                {confirmation.whatsappHandoff
+                  ? bn
+                    ? "অর্ডারটি WhatsApp-এ পাঠান"
+                    : "Send the order on WhatsApp"
+                  : bn
+                    ? "অর্ডার জমা হয়েছে!"
+                    : "Order submitted!"}
               </h1>
               <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
-                {bn
-                  ? "আমরা অর্ডারটি গ্রহণ (Accept) করলে WhatsApp-এ কনফার্ম মেসেজ পাবেন।"
-                  : "You will get a WhatsApp confirm message once we accept the order."}
+                {confirmation.whatsappHandoff
+                  ? bn
+                    ? "সার্ভারে সংরক্ষণ করা যায়নি, তাই অর্ডারটি হারিয়ে যায়নি — নিচের বড় বাটনে চাপ দিলে সব তথ্যসহ অর্ডারটি আমাদের WhatsApp নম্বরে (01926801880) পাঠানোর জন্য তৈরি হয়ে যাবে। পাঠানোর পরই অর্ডারটি আমাদের কাছে পৌঁছাবে।"
+                    : "The order could not be saved on the server, so it is not lost — tap the big button below to send it with all details to our WhatsApp (01926801880). It reaches us only after you send it."
+                  : bn
+                    ? "আমরা অর্ডারটি গ্রহণ (Accept) করলে WhatsApp-এ কনফার্ম মেসেজ পাবেন।"
+                    : "You will get a WhatsApp confirm message once we accept the order."}
               </p>
             </div>
           </div>
@@ -306,7 +402,7 @@ function OrderForm() {
                 {bn ? "অর্ডার রেফারেন্স" : "Order reference"}
               </dt>
               <dd className="font-bold text-[#09283C] dark:text-white text-[16px]">
-                {confirmation.reference}
+                {confirmation.reference || (bn ? "WhatsApp-এ পাঠানোর পর কনফার্ম হবে" : "Confirmed after WhatsApp send")}
               </dd>
             </div>
             <div>
@@ -346,7 +442,9 @@ function OrderForm() {
               className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] text-[14px] font-medium px-4 py-3 rounded-[10px]"
             >
               {bn
-                ? "দুঃখিত, এখন ডকুমেন্ট সার্ভারে নেওয়া যাচ্ছে না। আপনার তথ্য জমা হয়েছে — অনুগ্রহ করে নিচের বাটনে ডকুমেন্টগুলো WhatsApp-এ পাঠিয়ে দিন: "
+                ? confirmation.whatsappHandoff
+                  ? "ডকুমেন্টগুলো WhatsApp চ্যাটে অ্যাটাচ করে পাঠাতে হবে: "
+                  : "দুঃখিত, এখন ডকুমেন্ট সার্ভারে নেওয়া যাচ্ছে না। আপনার তথ্য জমা হয়েছে — অনুগ্রহ করে নিচের বাটনে ডকুমেন্টগুলো WhatsApp-এ পাঠিয়ে দিন: "
                 : "Sorry, documents cannot be received on the server right now. Your information is saved — please send the documents on WhatsApp: "}
               {confirmation.fileNames.join(", ")}
             </p>
@@ -373,17 +471,52 @@ function OrderForm() {
               href={whatsappLink(waMessage)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[15px] min-h-[48px] px-5 rounded-[10px] transition-colors"
+              onClick={markWhatsAppSent}
+              className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#1DA851] text-white font-bold text-[16px] min-h-[54px] px-6 rounded-[12px] transition-colors shadow-md"
             >
-              <MessageCircle className="w-5 h-5" />
-              {confirmation.documentsPendingWhatsApp
+              <MessageCircle className="w-6 h-6" />
+              {confirmation.whatsappHandoff
                 ? bn
-                  ? "WhatsApp-এ ডকুমেন্ট পাঠান"
-                  : "Send documents on WhatsApp"
-                : bn
-                  ? "WhatsApp-এ মেসেজ করুন"
-                  : "Message on WhatsApp"}
+                  ? "WhatsApp-এ অর্ডার পাঠান (01926801880)"
+                  : "Send order on WhatsApp (01926801880)"
+                : confirmation.documentsPendingWhatsApp
+                  ? bn
+                    ? "WhatsApp-এ ডকুমেন্ট পাঠান"
+                    : "Send documents on WhatsApp"
+                  : bn
+                    ? "WhatsApp-এ মেসেজ করুন"
+                    : "Message on WhatsApp"}
             </a>
+            {confirmation.whatsappHandoff && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(confirmation.whatsappMessage);
+                    setCopied(true);
+                  } catch {
+                    setCopied(false);
+                  }
+                }}
+                className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[48px] px-5 rounded-[10px] cursor-pointer"
+              >
+                {copied ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
+                {copied
+                  ? bn
+                    ? "কপি হয়েছে"
+                    : "Copied"
+                  : bn
+                    ? "অর্ডারের তথ্য কপি করুন"
+                    : "Copy order details"}
+              </button>
+            )}
+            {confirmation.whatsappHandoff && confirmation.whatsappSent && (
+              <p role="status" className="w-full text-[14px] font-bold text-[#007364] dark:text-[#20C8AB]">
+                {bn
+                  ? "WhatsApp খুলেছে — সেখানে Send চাপলেই অর্ডারটি পৌঁছে যাবে। ডকুমেন্ট থাকলে চ্যাটে অ্যাটাচ করুন।"
+                  : "WhatsApp opened — press Send there and the order reaches us. Attach documents in the chat if any."}
+              </p>
+            )}
             <Link
               href="/account"
               className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[48px] px-5 rounded-[10px]"
@@ -691,6 +824,13 @@ function OrderForm() {
                 );
               })}
             </ul>
+          )}
+          {files.length > 0 && (
+            <p role="note" className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] text-[13.5px] font-medium px-4 py-3 rounded-[10px]">
+              {bn
+                ? "ডকুমেন্ট সার্ভারে সংরক্ষণ না হলে WhatsApp চ্যাটে অ্যাটাচ করে পাঠাতে হবে — অর্ডারের পর বাটন আসবে।"
+                : "If documents cannot be stored on the server, you will attach them in the WhatsApp chat — a button appears after ordering."}
+            </p>
           )}
           <p className="inline-flex items-start gap-2 text-[13px] text-[#475569] dark:text-[#CBD5E1]">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#008A78] dark:text-[#20C8AB]" />

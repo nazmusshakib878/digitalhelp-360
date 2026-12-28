@@ -271,6 +271,75 @@ export function whatsappLink(message: string, number = SUPPORT_WHATSAPP) {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
+export type WhatsAppOrderDetails = {
+  reference?: string;
+  service: string;
+  serviceId?: string;
+  name: string;
+  phone: string;
+  whatsapp?: string;
+  email?: string;
+  deadline?: string;
+  note?: string;
+  extraFields?: Record<string, string>;
+  documentNames?: string[];
+};
+
+/**
+ * Full Bengali order message sent to the owner's WhatsApp
+ * (01926801880) when server storage is not configured, so the order
+ * reaches the owner instead of being lost. Never includes passwords —
+ * extraFields are already allowlisted server-side.
+ */
+export function orderWhatsAppMessageBn(order: WhatsAppOrderDetails): string {
+  const lines: string[] = [
+    "আসসালামু আলাইকুম, Digital Help 360-তে নতুন অর্ডার।",
+    order.reference
+      ? `অর্ডার রেফারেন্স: ${order.reference}`
+      : "অর্ডার রেফারেন্স: নতুন অর্ডার",
+    `সেবা: ${order.service}`,
+    `নাম: ${order.name}`,
+    `মোবাইল: ${order.phone}`,
+  ];
+  if (order.whatsapp && order.whatsapp !== order.phone) {
+    lines.push(`WhatsApp: ${order.whatsapp}`);
+  }
+  if (order.email) lines.push(`ইমেইল: ${order.email}`);
+  const defs = order.serviceId ? fieldsForService(order.serviceId) : [];
+  const seen = new Set<string>();
+  for (const def of defs) {
+    const value = order.extraFields?.[def.key]?.trim();
+    if (value) {
+      lines.push(`${def.labelBn}: ${value}`);
+      seen.add(def.key);
+    }
+  }
+  for (const [key, value] of Object.entries(order.extraFields ?? {})) {
+    if (!seen.has(key) && value?.trim()) {
+      lines.push(`${FIELD_LABELS_BN[key] ?? key}: ${value.trim()}`);
+    }
+  }
+  if (order.deadline) lines.push(`কবে লাগবে: ${order.deadline}`);
+  if (order.note) lines.push(`নোট: ${order.note}`);
+  if (order.documentNames && order.documentNames.length > 0) {
+    lines.push(
+      `ডকুমেন্ট (${order.documentNames.length}টি): ${order.documentNames.join(", ")}`
+    );
+    lines.push(
+      "ডকুমেন্টগুলো এই WhatsApp চ্যাটে অ্যাটাচ করে পাঠাচ্ছি, অনুগ্রহ করে দেখে নিন।"
+    );
+  }
+  lines.push("অনুগ্রহ করে অর্ডারটি গ্রহণ করে কনফার্ম করুন। ধন্যবাদ।");
+  return lines.join("\n");
+}
+
+/** Prefilled support message for general WhatsApp contact links. */
+export function supportWhatsAppMessageBn(topic?: string): string {
+  return topic
+    ? `আসসালামু আলাইকুম, Digital Help 360 — “${topic}” সম্পর্কে জানতে চাই।`
+    : "আসসালামু আলাইকুম, Digital Help 360 — একটি সেবা সম্পর্কে জানতে চাই।";
+}
+
 /** Bengali confirm message the admin sends after accepting an order. */
 export function confirmMessageBn(order: {
   name: string;

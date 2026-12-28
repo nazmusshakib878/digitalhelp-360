@@ -90,7 +90,7 @@ export default async function ServiceDetailPage({
         <div className="flex flex-wrap gap-3 pt-1">
           <ServiceBookingButton serviceId={service.id} />
           <a
-            href="https://wa.me/8801926801880"
+            href={`https://wa.me/8801926801880?text=${encodeURIComponent(`আসসালামু আলাইকুম, Digital Help 360 — “${service.titleBn}” সেবা সম্পর্কে জানতে চাই।`)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[46px] px-5 rounded-[10px] transition-colors"
@@ -206,7 +206,7 @@ export default async function ServiceDetailPage({
         <div className="flex flex-wrap gap-3 mt-6">
           <ServiceBookingButton serviceId={service.id} />
           <a
-            href="https://wa.me/8801926801880"
+            href={`https://wa.me/8801926801880?text=${encodeURIComponent(`আসসালামু আলাইকুম, Digital Help 360 — “${service.titleBn}” সেবা সম্পর্কে জানতে চাই।`)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[46px] px-5 rounded-[10px] transition-colors"

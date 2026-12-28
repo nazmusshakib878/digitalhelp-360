@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { normalizeBdPhone } from "@/lib/phone";
+import { orderWhatsAppMessageBn, whatsappLink } from "@/lib/order";
 
 /** Keep focus inside an open dialog; Escape closes it. */
 function useDialogA11y(open: boolean, onClose: () => void) {
@@ -56,11 +57,16 @@ function useDialogA11y(open: boolean, onClose: () => void) {
 
 function storeMyRequest(entry: {
   id: string;
+  reference?: string;
   service: string;
   name: string;
   phone: string;
   createdAt: string;
   status: string;
+  note?: string;
+  saved?: boolean;
+  whatsappHandoff?: boolean;
+  whatsappSent?: boolean;
 }) {
   try {
     const existing = JSON.parse(localStorage.getItem("dh360-my-requests") || "[]");
@@ -133,6 +139,7 @@ export function GlobalModals() {
                   return;
                 }
                 let reference: string | null = null;
+                let saved = true;
                 try {
                   const res = await fetch("/api/requests", {
                     method: "POST",
@@ -145,37 +152,62 @@ export function GlobalModals() {
                     }),
                   });
                   const data = await res.json().catch(() => null);
-                  if (!res.ok) {
+                  if (!res.ok && res.status < 500) {
                     throw new Error(data?.error || "Request failed");
                   }
+                  saved = res.ok && data?.saved !== false;
                   reference =
-                    typeof data?.request?.id === "string" ? data.request.id : null;
+                    typeof data?.reference === "string" && data.reference
+                      ? data.reference
+                      : typeof data?.request?.id === "string"
+                        ? data.request.id
+                        : null;
                 } catch (err) {
-                  showToast(
-                    err instanceof Error && err.message !== "Request failed"
-                      ? err.message
-                      : bn
-                        ? "অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন বা WhatsApp-এ যোগাযোগ করুন।"
-                        : "Could not submit. Please try again or contact us on WhatsApp."
-                  );
-                  return;
+                  if (err instanceof Error && err.message !== "Request failed") {
+                    showToast(err.message);
+                    return;
+                  }
+                  saved = false;
                 }
-                if (reference) {
-                  storeMyRequest({
-                    id: reference,
-                    service: bookingTitle,
-                    name: bookForm.name.trim(),
-                    phone,
-                    createdAt: new Date().toISOString(),
-                    status: "submitted",
-                  });
+                const entryId = reference || `wa-${Date.now()}`;
+                storeMyRequest({
+                  id: entryId,
+                  reference: reference || undefined,
+                  service: bookingTitle,
+                  name: bookForm.name.trim(),
+                  phone,
+                  createdAt: new Date().toISOString(),
+                  status: "pending",
+                  note: bookForm.note.trim(),
+                  saved,
+                  whatsappHandoff: !saved,
+                  whatsappSent: !saved,
+                });
+                if (!saved) {
+                  window.open(
+                    whatsappLink(
+                      orderWhatsAppMessageBn({
+                        reference: reference || undefined,
+                        service: bookingTitle,
+                        name: bookForm.name.trim(),
+                        phone,
+                        note: bookForm.note.trim(),
+                      })
+                    ),
+                    "_blank",
+                    "noopener,noreferrer"
+                  );
                 }
                 closeBooking();
                 setBookForm({ name: "", phone: "", note: "" });
                 showToast(
-                  bn
-                    ? "আপনার আবেদন সহায়তার অনুরোধ জমা হয়েছে!"
-                    : "Your assistance request has been submitted!"
+                  saved
+                    ? bn
+                      ? "আপনার অনুরোধ জমা হয়েছে!"
+                      : "Your request has been submitted!"
+                    : bn
+                      ? "WhatsApp খুলেছে — Send চাপলেই অনুরোধটি পৌঁছে যাবে।"
+                      : "WhatsApp opened — press Send and your request reaches us."
                 );
               }}
               className="flex flex-col gap-3.5"
