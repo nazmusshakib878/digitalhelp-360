@@ -291,14 +291,14 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center min-h-[48px] min-w-0 px-0.5 text-[11px] font-bold leading-tight ${
+              className={`flex flex-col items-center justify-center min-h-[48px] min-w-0 px-0 text-[10px] tracking-tight font-bold leading-tight ${
                 active
                   ? "text-[#008A78] dark:text-[#20C8AB]"
                   : "text-[#475569] dark:text-[#CBD5E1]"
               }`}
             >
               <Icon aria-hidden="true" className="w-5 h-5 mb-0.5 shrink-0" />
-              <span className="truncate max-w-full">
+              <span className="whitespace-nowrap">
                 {lang === "bn" ? item.bn : item.en}
               </span>
             </Link>

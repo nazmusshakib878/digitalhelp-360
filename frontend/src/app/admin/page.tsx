@@ -124,7 +124,7 @@ export default function AdminPanelPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [documentStorage, setDocumentStorage] = useState(true);
-  const [whatsappNotification, setWhatsappNotification] = useState(false);
+  const [notificationChannels, setNotificationChannels] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmOrder, setConfirmOrder] = useState<AdminOrder | null>(null);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -142,7 +142,7 @@ export default function AdminPanelPage() {
     const data = await res.json();
     setStorageUnavailable(data.storage === "unavailable");
     setDocumentStorage(data.documentStorage !== false);
-    setWhatsappNotification(data.whatsappNotification === true);
+    setNotificationChannels(Array.isArray(data.notificationChannels) ? data.notificationChannels : []);
     setOrders(
       (data.requests || []).map((r: AdminOrder & { status: string }) => ({
         ...r,
@@ -959,14 +959,14 @@ export default function AdminPanelPage() {
       )}
       <div
         className={`rounded-[12px] p-4 text-[14px] font-bold border ${
-          whatsappNotification
+          notificationChannels.length > 0
             ? "bg-[#E6F5F2] dark:bg-[#0D3B36] border-[#99E5D6] dark:border-[#14705F] text-[#00695C] dark:text-[#5EEAD4]"
             : "bg-[#FFFBEB] dark:bg-[#451A03] border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24]"
         }`}
       >
-        {whatsappNotification
-          ? "WhatsApp notification chalu ache — notun website order ele sathe sathe apnar WhatsApp-e message jabe."
-          : "WhatsApp notification setup baki ache — CallMeBot API key (CALLMEBOT_API_KEY) Vercel env-e bosale notun order ele sathe sathe apnar WhatsApp-e message jabe. Setup: README dekhen."}
+        {notificationChannels.length > 0
+          ? `Order notification chalu ache (${notificationChannels.join(", ")}) — notun website order ele sathe sathe message jabe.`
+          : "Order notification setup baki ache — Telegram (TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID) ba Whatabot WhatsApp (WHATABOT_API_KEY) ba CallMeBot (CALLMEBOT_API_KEY) Vercel env-e bosale notun order ele sathe sathe message jabe. Setup: README dekhen."}
       </div>
       {!storageUnavailable && !documentStorage && (
         <div className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] rounded-[12px] p-4 text-[14px] font-bold">
