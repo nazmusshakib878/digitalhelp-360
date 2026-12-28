@@ -123,8 +123,31 @@ export default function AccountPage() {
   const [claimError, setClaimError] = useState<string | null>(null);
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimDone, setClaimDone] = useState<MyOrder | null>(null);
+  const [googleUser, setGoogleUser] = useState<{
+    name: string;
+    email: string;
+    picture?: string;
+  } | null>(null);
+  const [googleConfigured, setGoogleConfigured] = useState<boolean | null>(null);
 
-  // Device-local data only; account login is not active yet.
+  useEffect(() => {
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then((res) => res.json())
+      .then((data) => {
+        setGoogleConfigured(data?.googleConfigured === true);
+        if (data?.user?.email) {
+          setGoogleUser(data.user);
+          setProfile((prev) => ({
+            ...prev,
+            name: prev.name || data.user.name || "",
+            email: prev.email || data.user.email || "",
+          }));
+        }
+      })
+      .catch(() => setGoogleConfigured(false));
+  }, []);
+
+  // Device-local orders/profile; Google login is optional (guest order works).
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setOrders(
@@ -441,8 +464,8 @@ export default function AccountPage() {
               </h1>
               <p className="text-[#CBD5E1] text-[14px]">
                 {bn
-                  ? "লগইন এখনো চালু হয়নি — এই পেজের তথ্য শুধু এই ডিভাইস/ব্রাউজারেই থাকে"
-                  : "Login is not active yet — everything on this page stays on this device/browser"}
+                  ? "Google দিয়ে লগইন করতে পারেন, লগইন ছাড়াও অর্ডার করা যাবে"
+                  : "Log in with Google if you like — you can also order without logging in"}
               </p>
             </div>
           </div>
@@ -453,6 +476,56 @@ export default function AccountPage() {
             <Plus className="w-5 h-5" />
             {bn ? "নতুন অর্ডার" : "New order"}
           </Link>
+        </div>
+        <div className="bg-white/10 border border-white/20 rounded-[14px] p-4 flex flex-wrap items-center gap-3">
+          {googleUser ? (
+            <>
+              {googleUser.picture ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={googleUser.picture}
+                  alt=""
+                  className="size-11 rounded-full border border-white/40"
+                />
+              ) : null}
+              <div className="min-w-0">
+                <p className="font-bold text-[15px]">{googleUser.name}</p>
+                <p className="text-[#CBD5E1] text-[13px]">{googleUser.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+                  setGoogleUser(null);
+                  showToast(bn ? "লগআউট হয়েছে" : "Logged out");
+                }}
+                className="ml-auto bg-white hover:bg-[#E6F5F2] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+              >
+                {bn ? "লগআউট" : "Logout"}
+              </button>
+            </>
+          ) : googleConfigured ? (
+            <>
+              <a
+                href="/api/auth/google"
+                className="inline-flex items-center gap-2 bg-white hover:bg-[#E6F5F2] text-[#09283C] font-bold text-[15px] min-h-[48px] px-5 rounded-[10px]"
+              >
+                <span aria-hidden="true" className="font-black text-[18px]">G</span>
+                {bn ? "Google দিয়ে লগইন করুন" : "Log in with Google"}
+              </a>
+              <p className="text-[#CBD5E1] text-[13.5px]">
+                {bn
+                  ? "লগইন ছাড়াও অর্ডার করতে পারবেন — লগইন শুধু নাম/ইমেইল অটো-ফিলের জন্য।"
+                  : "You can order without logging in — login only pre-fills your name/email."}
+              </p>
+            </>
+          ) : (
+            <p className="text-[#CBD5E1] text-[13.5px]">
+              {bn
+                ? "Google লগইন সেটআপ বাকি আছে — আপাতত লগইন ছাড়াই অর্ডার করতে পারবেন।"
+                : "Google login setup is pending — you can order without logging in for now."}
+            </p>
+          )}
         </div>
         <form
           onSubmit={saveProfile}

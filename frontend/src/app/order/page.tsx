@@ -132,6 +132,22 @@ function OrderForm() {
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  // Optional Google login prefill; guest ordering never requires login.
+  useEffect(() => {
+    fetch("/api/auth/session", { credentials: "same-origin" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.user?.email) {
+          setDraft((prev) => ({
+            ...prev,
+            name: prev.name || data.user.name || "",
+            email: prev.email || data.user.email || "",
+          }));
+        }
+      })
+      .catch(() => null);
+  }, []);
+
   const update = (patch: Partial<Draft>) => {
     setDraft((prev) => {
       const next = { ...prev, ...patch };
@@ -547,6 +563,11 @@ function OrderForm() {
         <h1 className="font-bold text-[#09283C] dark:text-white text-[28px] sm:text-[34px] leading-[1.25]">
           {bn ? "অর্ডার করুন" : "Place an Order"}
         </h1>
+        <p className="text-[#64748B] dark:text-[#94A3B8] text-[14px]">
+          {bn
+            ? "লগইন ছাড়াও অর্ডার করতে পারবেন। চাইলে অ্যাকাউন্ট পেজ থেকে Google দিয়ে লগইন করে নাম/ইমেইল অটো-ফিল নিতে পারেন।"
+            : "You can order without logging in. Optionally log in with Google on the account page to pre-fill name/email."}
+        </p>
         <p className="text-[#475569] dark:text-[#CBD5E1] text-[15px] leading-relaxed">
           {bn
             ? "সেবা বেছে নিয়ে আপনার সব তথ্য ও প্রয়োজনীয় ডকুমেন্ট একসাথে জমা দিন। আমরা যাচাই করে Accept করলে WhatsApp-এ কনফার্ম মেসেজ পাবেন।"

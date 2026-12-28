@@ -172,9 +172,7 @@ export function SiteHeader() {
 
             {[
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
-              { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
               { href: "/order", bn: "অর্ডার করুন", en: "Order" },
-              { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },
               { href: "/account", bn: "অ্যাকাউন্ট", en: "Account" },
               { href: "/support", bn: "সহায়তা", en: "Support" },
             ].map((item) => (
@@ -211,13 +209,12 @@ export function SiteHeader() {
             >
               {lang === "bn" ? "বাংলা / EN" : "EN / বাংলা"}
             </button>
-            <button
-              type="button"
-              onClick={() => setLoginOpen(true)}
+            <Link
+              href="/account"
               className="hidden sm:inline-flex items-center justify-center bg-[#008A78] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] whitespace-nowrap cursor-pointer hover:bg-[#007364] transition-colors"
             >
               {lang === "bn" ? "লগইন" : "Login"}
-            </button>
+            </Link>
             <button
               type="button"
               onClick={() => setMobileOpen((p) => !p)}
@@ -246,11 +243,9 @@ export function SiteHeader() {
               { href: "/services", bn: "সকল সেবা", en: "All Services" },
               { href: "/jobs", bn: "চাকরির সার্কুলার", en: "Job Circular" },
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
-              { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
               { href: "/order", bn: "অর্ডার করুন", en: "Order" },
               { href: "/admissions/xi-hsc", bn: "XI / HSC ভর্তি", en: "XI / HSC Admission" },
               ...uniLinks,
-              { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },
               { href: "/account", bn: "আমার অ্যাকাউন্ট", en: "My Account" },
               { href: "/support", bn: "কাস্টমার সাপোর্ট", en: "Support" },
             ].map((item) => (
@@ -288,8 +283,6 @@ export function SiteHeader() {
           { href: "/jobs", icon: Briefcase, bn: "সার্কুলার", en: "Circular" },
           { href: "/bank-jobs", icon: Landmark, bn: "ব্যাংক", en: "Bank" },
           { href: "/admissions/xi-hsc", icon: GraduationCap, bn: "ভর্তি", en: "Admit" },
-          { href: "/cv-maker", icon: FileCheck2, bn: "CV", en: "CV" },
-          { href: "/ai-assistant", icon: Sparkles, bn: "AI", en: "AI" },
           { href: "/support", icon: Headphones, bn: "সহায়তা", en: "Help" },
         ].map((item) => {
           const Icon = item.icon;
