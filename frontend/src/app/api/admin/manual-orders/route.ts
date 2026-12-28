@@ -7,7 +7,6 @@ import {
   type ServiceRequest,
 } from "@/lib/store";
 import { requireAdmin } from "@/lib/admin-auth";
-import { SERVICES } from "@/data/services";
 import { makeOrderReference } from "@/lib/order";
 import { validateManualOrderPayload } from "@/lib/manual-order";
 
@@ -27,10 +26,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const validation = validateManualOrderPayload(
-    body,
-    SERVICES.map((s) => s.id)
-  );
+  const validation = validateManualOrderPayload(body);
   if (!validation.ok) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
@@ -42,10 +38,10 @@ export async function POST(req: Request) {
     id: `req-${randomUUID()}`,
     reference,
     name: input.name,
-    phone: input.phone,
+    phone: input.whatsapp,
     whatsapp: input.whatsapp,
     email: "",
-    serviceId: input.serviceId,
+    serviceId: "",
     service: input.serviceTitle,
     note: input.note,
     deadline: "",
@@ -53,9 +49,7 @@ export async function POST(req: Request) {
     documents: [],
     source: input.source,
     totalAmount: input.totalAmount,
-    advancePaid: input.advancePaid,
     paymentMethod: input.paymentMethod,
-    paymentStatus: input.paymentStatus,
     deliveryAt: input.deliveryAt,
     status: input.status,
     createdAt: now.toISOString(),

@@ -31,30 +31,18 @@ export const PAYMENT_METHOD_LABELS_BN: Record<PaymentMethod, string> = {
   other: "অন্যান্য",
 };
 
-export const PAYMENT_STATUSES = ["unpaid", "partial", "paid"] as const;
-export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
-
-export const PAYMENT_STATUS_LABELS_BN: Record<PaymentStatus, string> = {
-  unpaid: "টাকা বাকি",
-  partial: "আংশিক পাওয়া",
-  paid: "সম্পূর্ণ পাওয়া",
-};
-
 export type ManualOrderFields = {
   source: ManualSource;
   totalAmount: number;
-  advancePaid: number;
   paymentMethod?: PaymentMethod;
-  paymentStatus: PaymentStatus;
   /** ISO datetime the work must be delivered by. */
   deliveryAt: string;
 };
 
 export type ManualOrderInput = ManualOrderFields & {
   name: string;
-  phone: string;
   whatsapp: string;
-  serviceId: string;
+  /** Free-text work name typed by the admin himself. */
   serviceTitle: string;
   note: string;
   status: RequestStatus;
@@ -75,22 +63,6 @@ function amount(value: unknown): number | null {
         : NaN;
   if (!Number.isFinite(n) || n < 0 || n > MAX_AMOUNT) return null;
   return Math.round(n * 100) / 100;
-}
-
-/** Due (বাকি) amount for a manual order; never negative. */
-export function dueAmount(order: {
-  totalAmount?: number;
-  advancePaid?: number;
-}): number {
-  const total = order.totalAmount ?? 0;
-  const advance = order.advancePaid ?? 0;
-  return Math.max(0, Math.round((total - advance) * 100) / 100);
-}
-
-export function paymentStatusFor(total: number, advance: number): PaymentStatus {
-  if (total > 0 && advance >= total) return "paid";
-  if (advance > 0) return "partial";
-  return "unpaid";
 }
 
 /** True for admin-recorded Facebook/manual orders (not website orders). */
@@ -117,9 +89,9 @@ export function matchesSourceFilter(
 export type ManualAccounting = {
   count: number;
   totalAmount: number;
-  advancePaid: number;
-  due: number;
   completedIncome: number;
+  /** Total of pending + in-processing work (বাকি কাজের টাকা). */
+  pendingAmount: number;
 };
 
 /** Separate accounting summary for Facebook/manual orders only. */
@@ -128,7 +100,6 @@ export function manualAccounting(
     source?: string;
     status: string;
     totalAmount?: number;
-    advancePaid?: number;
   }[]
 ): ManualAccounting {
   const manual = orders.filter(
@@ -139,22 +110,25 @@ export function manualAccounting(
   return {
     count: manual.length,
     totalAmount: sum((o) => o.totalAmount ?? 0),
-    advancePaid: sum((o) => o.advancePaid ?? 0),
-    due: sum((o) => dueAmount(o)),
     completedIncome: sum((o) =>
       o.status === "completed" ? (o.totalAmount ?? 0) : 0
+    ),
+    pendingAmount: sum((o) =>
+      o.status === "pending" || o.status === "in_processing"
+        ? (o.totalAmount ?? 0)
+        : 0
     ),
   };
 }
 
 /**
- * Validate an admin manual-order payload. Phone is optional (Facebook
- * customers may not share one) but must be a valid BD mobile if given.
- * Delivery date+time is required; advance may not exceed the total.
+ * Validate an admin manual-order payload. WhatsApp number is optional
+ * but must be a valid BD mobile if given. Work/service is free text
+ * typed by the admin. Delivery date+time is required. Legacy mobile /
+ * advance fields from old clients are ignored.
  */
 export function validateManualOrderPayload(
-  body: Record<string, unknown>,
-  knownServiceIds: readonly string[]
+  body: Record<string, unknown>
 ): ManualOrderValidation {
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
@@ -168,14 +142,6 @@ export function validateManualOrderPayload(
     return { ok: false, error: "কাস্টমারের সঠিক নাম দিন (২–১০০ অক্ষর)" };
   }
 
-  let phone = "";
-  if (str(body.phone)) {
-    const normalized = normalizeBdPhone(str(body.phone));
-    if (!normalized) {
-      return { ok: false, error: "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)" };
-    }
-    phone = normalized;
-  }
   let whatsapp = "";
   if (str(body.whatsapp)) {
     const normalized = normalizeBdPhone(str(body.whatsapp));
@@ -184,15 +150,8 @@ export function validateManualOrderPayload(
     }
     whatsapp = normalized;
   }
-  // One contact number is enough; mirror it so WhatsApp confirm works.
-  if (!phone && whatsapp) phone = whatsapp;
-  if (!whatsapp && phone) whatsapp = phone;
 
-  const serviceId = str(body.serviceId);
   const serviceTitle = str(body.service);
-  if (serviceId && serviceId !== "custom" && !knownServiceIds.includes(serviceId)) {
-    return { ok: false, error: "সেবা নির্বাচন করুন" };
-  }
   if (serviceTitle.length < 2 || serviceTitle.length > 200) {
     return { ok: false, error: "কাজের নাম লিখুন" };
   }
@@ -201,14 +160,6 @@ export function validateManualOrderPayload(
   if (totalAmount === null) {
     return { ok: false, error: "কাজের মোট টাকা সঠিকভাবে লিখুন" };
   }
-  const advancePaid = amount(body.advancePaid ?? 0);
-  if (advancePaid === null) {
-    return { ok: false, error: "অগ্রিম পাওয়া টাকা সঠিকভাবে লিখুন" };
-  }
-  if (advancePaid > totalAmount) {
-    return { ok: false, error: "অগ্রিম টাকা মোট টাকার বেশি হতে পারে না" };
-  }
-
   const paymentMethodRaw = str(body.paymentMethod);
   if (
     paymentMethodRaw &&
@@ -238,17 +189,13 @@ export function validateManualOrderPayload(
     value: {
       source: source as ManualSource,
       name,
-      phone,
       whatsapp,
-      serviceId: serviceId === "custom" ? "" : serviceId,
       serviceTitle,
       note,
       totalAmount,
-      advancePaid,
       paymentMethod: paymentMethodRaw
         ? (paymentMethodRaw as PaymentMethod)
         : undefined,
-      paymentStatus: paymentStatusFor(totalAmount, advancePaid),
       deliveryAt: deliveryDate.toISOString(),
       status: statusRaw as RequestStatus,
     },

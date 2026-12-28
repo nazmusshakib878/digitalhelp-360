@@ -7,7 +7,6 @@ import {
 } from "@/lib/store";
 import { requireAdmin } from "@/lib/admin-auth";
 import { normalizeRequestStatus } from "@/lib/status";
-import { SERVICES } from "@/data/services";
 import { isManualOrder, validateManualOrderPayload } from "@/lib/manual-order";
 
 export async function PATCH(
@@ -27,8 +26,7 @@ export async function PATCH(
   // Admin edit of a Facebook/manual order (accounting fields included).
   if (body.manualOrder && typeof body.manualOrder === "object") {
     const validation = validateManualOrderPayload(
-      body.manualOrder as Record<string, unknown>,
-      SERVICES.map((s) => s.id)
+      body.manualOrder as Record<string, unknown>
     );
     if (!validation.ok) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
@@ -47,17 +45,15 @@ export async function PATCH(
       const input = validation.value;
       const updated = await updateRequestFields(id, {
         name: input.name,
-        phone: input.phone,
+        phone: input.whatsapp,
         whatsapp: input.whatsapp,
-        serviceId: input.serviceId,
+        serviceId: "",
         service: input.serviceTitle,
         note: input.note,
         source: input.source,
         totalAmount: input.totalAmount,
-        advancePaid: input.advancePaid,
-        paymentMethod: input.paymentMethod,
-        paymentStatus: input.paymentStatus,
-        deliveryAt: input.deliveryAt,
+            paymentMethod: input.paymentMethod,
+            deliveryAt: input.deliveryAt,
         status: input.status,
       });
       if (!updated) {
