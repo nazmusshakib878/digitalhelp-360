@@ -39,7 +39,7 @@ export const SERVICES: ServiceItem[] = [
     descBn: "ATS-ফ্রেন্ডলি আধুনিক সিভি, রেজুমে ও কভার লেটার তৈরি ও রিভিউ সেবা।",
     descEn: "ATS-friendly modern CV, resume, and cover letter writing and review.",
     accent: "purple",
-    href: "/cv-maker",
+    href: "/services/cv-resume",
     actionType: "link",
   },
   {
@@ -197,12 +197,12 @@ export const HIGHLIGHT_SERVICES: HighlightService[] = [
     badgeBn: "সবচেয়ে জনপ্রিয়",
     badgeEn: "Most popular",
     benefitBn:
-      "আপনার শিক্ষা ও অভিজ্ঞতা সাজিয়ে পরিষ্কার, পেশাদার ও ATS-ফ্রেন্ডলি সিভি তৈরি করে দেওয়া হয়। নিজে খসড়া বানাতে CV Maker-ও ব্যবহার করতে পারবেন।",
+      "আপনার শিক্ষা ও অভিজ্ঞতা সাজিয়ে পরিষ্কার, পেশাদার ও ATS-ফ্রেন্ডলি সিভি তৈরি করে দেওয়া হয়। অর্ডার করলেই আমরা তৈরি করে দিব।",
     benefitEn:
-      "We arrange your education and experience into a clean, professional, ATS-friendly CV. You can also draft one yourself with the CV Maker.",
+      "We arrange your education and experience into a clean, professional, ATS-friendly CV. Order and we will prepare it for you.",
     documentsHintBn: "লাগবে: শিক্ষা, অভিজ্ঞতা ও দক্ষতার তথ্য; পুরোনো সিভি থাকলে সেটি",
     documentsHintEn: "Needed: education, experience and skills info; old CV if you have one",
-    detailsHref: "/cv-maker",
+    detailsHref: "/services/cv-resume",
   },
   {
     id: "bdjobs-account",
@@ -299,7 +299,7 @@ export const SERVICE_DETAILS: Record<string, ServiceDetail> = {
       "আপনার তথ্য সাজিয়ে আধুনিক ও পরিষ্কার ফরম্যাটে সিভি তৈরি",
       "ATS-ফ্রেন্ডলি কাঠামোতে অভিজ্ঞতা ও দক্ষতা উপস্থাপন",
       "প্রয়োজন অনুযায়ী কভার লেটার তৈরি ও রিভিউ",
-      "ওয়েবসাইটের CV Maker দিয়ে নিজে খসড়া তৈরির সুযোগ",
+      "অর্ডারের পর তথ্য দিলেই সিভি তৈরি করে দেওয়া হয়",
     ],
     faq: {
       q: "সিভিতে কি মিথ্যা বা বাড়তি তথ্য যোগ করা হয়?",

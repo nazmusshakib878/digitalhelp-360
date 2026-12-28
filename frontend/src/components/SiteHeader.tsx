@@ -15,13 +15,14 @@ import {
   Moon,
   Sparkles,
   Sun,
+  User,
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { lang, toggleLang, theme, toggleTheme, setLoginOpen } = useApp();
+  const { lang, toggleLang, theme, toggleTheme } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [uniDropdownOpen, setUniDropdownOpen] = useState(false);
   const uniDropdownRef = useRef<HTMLDivElement>(null);
@@ -172,9 +173,7 @@ export function SiteHeader() {
 
             {[
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
-              { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
               { href: "/order", bn: "অর্ডার করুন", en: "Order" },
-              { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },
               { href: "/account", bn: "অ্যাকাউন্ট", en: "Account" },
               { href: "/support", bn: "সহায়তা", en: "Support" },
             ].map((item) => (
@@ -211,13 +210,12 @@ export function SiteHeader() {
             >
               {lang === "bn" ? "বাংলা / EN" : "EN / বাংলা"}
             </button>
-            <button
-              type="button"
-              onClick={() => setLoginOpen(true)}
+            <Link
+              href="/account"
               className="hidden sm:inline-flex items-center justify-center bg-[#008A78] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] whitespace-nowrap cursor-pointer hover:bg-[#007364] transition-colors"
             >
               {lang === "bn" ? "লগইন" : "Login"}
-            </button>
+            </Link>
             <button
               type="button"
               onClick={() => setMobileOpen((p) => !p)}
@@ -246,11 +244,9 @@ export function SiteHeader() {
               { href: "/services", bn: "সকল সেবা", en: "All Services" },
               { href: "/jobs", bn: "চাকরির সার্কুলার", en: "Job Circular" },
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
-              { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
               { href: "/order", bn: "অর্ডার করুন", en: "Order" },
               { href: "/admissions/xi-hsc", bn: "XI / HSC ভর্তি", en: "XI / HSC Admission" },
               ...uniLinks,
-              { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },
               { href: "/account", bn: "আমার অ্যাকাউন্ট", en: "My Account" },
               { href: "/support", bn: "কাস্টমার সাপোর্ট", en: "Support" },
             ].map((item) => (
@@ -267,16 +263,13 @@ export function SiteHeader() {
                 {lang === "bn" ? item.bn : item.en}
               </Link>
             ))}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                setLoginOpen(true);
-              }}
-              className="sm:hidden mt-2 bg-[#008A78] text-white font-bold text-[15px] min-h-[44px] rounded-[10px] cursor-pointer"
+            <Link
+              href="/account"
+              onClick={() => setMobileOpen(false)}
+              className="sm:hidden mt-2 bg-[#008A78] text-white font-bold text-[15px] min-h-[44px] rounded-[10px] inline-flex items-center justify-center"
             >
-              {lang === "bn" ? "লগইন করুন" : "Login"}
-            </button>
+              {lang === "bn" ? "লগইন / অ্যাকাউন্ট" : "Login / Account"}
+            </Link>
           </nav>
         )}
       </header>
@@ -286,10 +279,10 @@ export function SiteHeader() {
         {[
           { href: "/", icon: Home, bn: "হোম", en: "Home" },
           { href: "/jobs", icon: Briefcase, bn: "সার্কুলার", en: "Circular" },
+          { href: "/order", icon: FileCheck2, bn: "অর্ডার", en: "Order" },
           { href: "/bank-jobs", icon: Landmark, bn: "ব্যাংক", en: "Bank" },
           { href: "/admissions/xi-hsc", icon: GraduationCap, bn: "ভর্তি", en: "Admit" },
-          { href: "/cv-maker", icon: FileCheck2, bn: "CV", en: "CV" },
-          { href: "/ai-assistant", icon: Sparkles, bn: "AI", en: "AI" },
+          { href: "/account", icon: User, bn: "অ্যাকাউন্ট", en: "Account" },
           { href: "/support", icon: Headphones, bn: "সহায়তা", en: "Help" },
         ].map((item) => {
           const Icon = item.icon;
@@ -298,7 +291,7 @@ export function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center min-h-[48px] min-w-[44px] px-0.5 text-[11px] font-bold leading-tight ${
+              className={`flex flex-col items-center justify-center min-h-[48px] min-w-0 px-0.5 text-[11px] font-bold leading-tight ${
                 active
                   ? "text-[#008A78] dark:text-[#20C8AB]"
                   : "text-[#475569] dark:text-[#CBD5E1]"

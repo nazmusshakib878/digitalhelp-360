@@ -7,7 +7,6 @@ import {
   Mic,
   Search,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
@@ -19,7 +18,6 @@ import {
   matchesJob,
   parseDeadline,
   recentJobIds,
-  suggestJobs,
   type DeadlineWindow,
 } from "@/lib/job-search";
 
@@ -90,9 +88,6 @@ export default function JobsPage() {
   const bn = lang === "bn";
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [aiQuery, setAiQuery] = useState("");
-  const [aiMessage, setAiMessage] = useState<string | null>(null);
-  const [aiSuggestions, setAiSuggestions] = useState<Job[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<CategoryKey>("all");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [showExpired, setShowExpired] = useState(false);
@@ -132,9 +127,6 @@ export default function JobsPage() {
   const clearFilters = () => {
     setSearchInput("");
     setSearchQuery("");
-    setAiQuery("");
-    setAiMessage(null);
-    setAiSuggestions([]);
     setSelectedCategory("all");
     setSelectedTypes([]);
     setSelectedQuals([]);
@@ -190,34 +182,6 @@ export default function JobsPage() {
     sortOrder,
   ]);
 
-  const runAiSearch = () => {
-    const query = aiQuery.trim();
-    if (!query) return;
-    const open = JOB_CIRCULARS.filter((j) => !isExpired(j, now));
-    const exact = open.filter((j) => matchesJob(j, query));
-    setSearchInput(query);
-    setSearchQuery(query);
-    if (exact.length > 0) {
-      setAiSuggestions(exact.slice(0, 3));
-      setAiMessage(
-        bn
-          ? `আপনার খোঁজের সাথে মিলেছে এমন ${toBengaliDigits(exact.length)}টি সার্কুলার নিচে দেখানো হচ্ছে`
-          : `Showing ${exact.length} circular(s) matching your search below`
-      );
-    } else {
-      const partial = suggestJobs(open, query).slice(0, 3);
-      setAiSuggestions(partial);
-      setAiMessage(
-        partial.length > 0
-          ? bn
-            ? "ঠিক এই খোঁজে কোনো সার্কুলার মেলেনি। কাছাকাছি কিছু সাজেশন দেওয়া হলো"
-            : "No circular matches that search exactly. Here are the closest suggestions"
-          : bn
-            ? "এই খোঁজে কোনো সার্কুলার মেলেনি। যেমন: bank job, Dhaka বা সরকারি চাকরি লিখে দেখুন"
-            : "No circular matches that search. Try: bank job, Dhaka, or government circular"
-      );
-    }
-  };
 
   const startVoiceSearch = () => {
     const w = window as unknown as {
@@ -402,56 +366,6 @@ export default function JobsPage() {
           </p>
         )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            runAiSearch();
-          }}
-          className="bg-[#F5F8FA] border border-[#E2E8F0] rounded-[12px] p-3 flex flex-col gap-2.5"
-        >
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#008A78] px-1">
-              <Sparkles className="w-4 h-4" />
-              {bn ? "স্মার্ট খোঁজ:" : "Smart Search:"}
-            </span>
-            <input
-              type="text"
-              value={aiQuery}
-              onChange={(e) => setAiQuery(e.target.value)}
-              aria-label={bn ? "স্মার্ট খোঁজ" : "Smart search"}
-              placeholder={
-                bn ? "যেমন: ঢাকায় নতুনদের জন্য আইটি চাকরি" : "e.g. Entry level IT jobs in Dhaka"
-              }
-              className="flex-1 min-h-[44px] bg-white border border-[#E2E8F0] rounded-[8px] px-3 text-[15px]"
-            />
-            <button
-              type="submit"
-              disabled={!aiQuery.trim()}
-              className="bg-[#09283C] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[8px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {bn ? "সাজেশন দেখুন" : "Show Suggestions"}
-            </button>
-          </div>
-          {aiMessage && (
-            <div aria-live="polite" className="flex flex-col gap-2">
-              <p className="text-[13px] text-[#475569]">{aiMessage}</p>
-              {aiSuggestions.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {aiSuggestions.map((job) => (
-                    <button
-                      key={job.id}
-                      type="button"
-                      onClick={() => openDetail(job)}
-                      className="bg-white border border-[#E2E8F0] hover:border-[#008A78] text-[#09283C] font-bold text-[13px] min-h-[36px] px-3 rounded-[8px] cursor-pointer"
-                    >
-                      {bn ? job.title : job.titleEn} · {bn ? job.location : job.locationEn}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </form>
       </section>
 
       <div className="flex flex-wrap gap-2">

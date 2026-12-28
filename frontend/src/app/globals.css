@@ -79,3 +79,19 @@ textarea:focus-visible,
   color: #f1f5f9;
   border-color: #1e3a50;
 }
+
+/* Responsive safeguards — mobile (360px), tab (768px), laptop (1024px), desktop */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: clip; }
+img, video, svg, iframe { max-width: 100%; height: auto; }
+table { max-width: 100%; }
+p, h1, h2, h3, h4, li, a, button, span { overflow-wrap: break-word; }
+@media (max-width: 767px) {
+  /* 16px inputs stop iOS auto-zoom; full-width controls on mobile */
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; max-width: 100%; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+}
