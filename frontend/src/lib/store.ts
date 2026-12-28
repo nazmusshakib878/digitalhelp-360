@@ -45,6 +45,19 @@ export type ServiceRequest = {
   extraFields?: Record<string, string>;
   /** Document metadata; `uploaded` is true only for real server storage. */
   documents?: DocumentMeta[];
+  /**
+   * Order source. Website orders are "website" (or unset on old records).
+   * Facebook/manual orders are recorded by the admin himself with
+   * separate accounting fields below — admin-only, never accepted from
+   * the public order API and never returned by the status lookup.
+   */
+  source?: string;
+  totalAmount?: number;
+  advancePaid?: number;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  /** ISO delivery date+time for manual orders. */
+  deliveryAt?: string;
   status: RequestStatus;
   createdAt: string;
 };
@@ -206,8 +219,60 @@ type ServiceRequestRow = {
   created_at: string;
 };
 
-function rowToRequest(row: ServiceRequestRow): ServiceRequest {
+/** Manual-order accounting is folded into extra_fields on Supabase
+ *  (no dedicated columns yet) under __-prefixed keys. */
+const MANUAL_META_KEYS = [
+  "__source",
+  "__totalAmount",
+  "__advancePaid",
+  "__paymentMethod",
+  "__paymentStatus",
+  "__deliveryAt",
+] as const;
+
+function manualMetaFromExtra(
+  extra: Record<string, string>
+): Partial<ServiceRequest> {
+  if (!extra.__source) return {};
+  const num = (v: string | undefined) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
   return {
+    source: extra.__source,
+    totalAmount: num(extra.__totalAmount),
+    advancePaid: num(extra.__advancePaid),
+    paymentMethod: extra.__paymentMethod || undefined,
+    paymentStatus: extra.__paymentStatus || undefined,
+    deliveryAt: extra.__deliveryAt || undefined,
+  };
+}
+
+function extraWithManualMeta(request: ServiceRequest): Record<string, string> {
+  const extra = { ...(request.extraFields ?? {}) };
+  if (request.source && request.source !== "website") {
+    extra.__source = request.source;
+    extra.__totalAmount = String(request.totalAmount ?? 0);
+    extra.__advancePaid = String(request.advancePaid ?? 0);
+    extra.__paymentMethod = request.paymentMethod ?? "";
+    extra.__paymentStatus = request.paymentStatus ?? "";
+    extra.__deliveryAt = request.deliveryAt ?? "";
+  }
+  return extra;
+}
+
+function rowToRequest(row: ServiceRequestRow): ServiceRequest {
+  const rawExtra =
+    row.extra_fields && typeof row.extra_fields === "object"
+      ? row.extra_fields
+      : {};
+  const extraFields = Object.fromEntries(
+    Object.entries(rawExtra).filter(
+      ([k]) => !(MANUAL_META_KEYS as readonly string[]).includes(k)
+    )
+  );
+  return {
+    ...manualMetaFromExtra(rawExtra),
     id: row.id,
     reference: row.reference ?? undefined,
     name: row.name,
@@ -218,10 +283,7 @@ function rowToRequest(row: ServiceRequestRow): ServiceRequest {
     service: row.service,
     note: row.note ?? "",
     deadline: row.deadline ?? "",
-    extraFields:
-      row.extra_fields && typeof row.extra_fields === "object"
-        ? row.extra_fields
-        : {},
+    extraFields,
     documents: Array.isArray(row.documents) ? row.documents : [],
     status: normalizeRequestStatus(row.status) ?? "pending",
     createdAt: row.created_at,
@@ -376,7 +438,7 @@ export async function createRequest(
             service: request.service,
             note: request.note,
             deadline: request.deadline ?? "",
-            extra_fields: request.extraFields ?? {},
+            extra_fields: extraWithManualMeta(request),
             documents: request.documents ?? [],
             status: statusForDb(request.status),
             created_at: request.createdAt,
@@ -488,6 +550,53 @@ export async function updateRequestStatus(
   const found = db.requests.find((r) => r.id === id);
   if (!found) return null;
   found.status = status;
+  writeFileDb(db);
+  return found;
+}
+
+/** Merge editable fields into one order (admin manual-order edit). */
+export async function updateRequestFields(
+  id: string,
+  patch: Partial<ServiceRequest>
+): Promise<ServiceRequest | null> {
+  const config = supabaseConfig();
+  if (config) {
+    const all = await listRequests();
+    const found = all.find((r) => r.id === id);
+    if (!found) return null;
+    const next = { ...found, ...patch, id: found.id };
+    const rows = await supabaseFetch<ServiceRequestRow[]>(
+      config,
+      `service_requests?id=eq.${encodeURIComponent(id)}&select=${REQUEST_COLUMNS}`,
+      {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: {
+          name: next.name,
+          phone: next.phone,
+          whatsapp: next.whatsapp ?? "",
+          service_id: next.serviceId ?? "",
+          service: next.service,
+          note: next.note,
+          extra_fields: extraWithManualMeta(next),
+          status: statusForDb(next.status),
+        },
+      }
+    );
+    return rows[0] ? { ...next, ...rowToRequest(rows[0]) } : null;
+  }
+  if (blobConfigured()) {
+    const found = await blobReadJson<ServiceRequest>(orderPath(id));
+    if (!found) return null;
+    const next = { ...found, ...patch, id: found.id };
+    await blobWriteJson(orderPath(id), next, true);
+    return next;
+  }
+  if (isEphemeralProduction()) throw new StoreUnavailableError();
+  const db = readFileDb();
+  const found = db.requests.find((r) => r.id === id);
+  if (!found) return null;
+  Object.assign(found, patch, { id: found.id });
   writeFileDb(db);
   return found;
 }

@@ -147,6 +147,9 @@ export async function POST(req: Request) {
     deadline: input.deadline,
     extraFields: input.extraFields,
     documents,
+    // Public orders are always website orders. Source/accounting fields
+    // in the payload are ignored — manual orders are admin-only.
+    source: "website",
     status: "pending",
     createdAt: now.toISOString(),
   };

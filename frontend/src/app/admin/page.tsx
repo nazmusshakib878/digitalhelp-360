@@ -3,18 +3,37 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   BadgeCheck,
+  CalendarClock,
   Check,
   Copy,
   FileText,
   Lock,
   LogOut,
   MessageCircle,
+  Pencil,
   Phone,
+  Plus,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Trash2,
+  Wallet,
   XCircle,
 } from "lucide-react";
+import { SERVICES } from "@/data/services";
+import {
+  dueAmount,
+  isManualOrder,
+  manualAccounting,
+  matchesSourceFilter,
+  PAYMENT_METHOD_LABELS_BN,
+  PAYMENT_STATUS_LABELS_BN,
+  SOURCE_LABELS_BN,
+  type OrderSource,
+  type PaymentMethod,
+  type PaymentStatus,
+  type SourceFilter,
+} from "@/lib/manual-order";
 import { useApp } from "@/context/AppContext";
 import {
   confirmMessageBn,
@@ -54,9 +73,48 @@ type AdminOrder = {
     uploaded?: boolean;
     signedUrl?: string;
   }[];
+  source?: string;
+  totalAmount?: number;
+  advancePaid?: number;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  deliveryAt?: string;
   status: RequestStatus;
   createdAt: string;
 };
+
+type ManualForm = {
+  source: string;
+  name: string;
+  phone: string;
+  whatsapp: string;
+  serviceId: string;
+  service: string;
+  totalAmount: string;
+  advancePaid: string;
+  paymentMethod: string;
+  deliveryAt: string;
+  status: string;
+  note: string;
+};
+
+const EMPTY_MANUAL_FORM: ManualForm = {
+  source: "facebook",
+  name: "",
+  phone: "",
+  whatsapp: "",
+  serviceId: "cv-resume",
+  service: "",
+  totalAmount: "",
+  advancePaid: "",
+  paymentMethod: "bkash",
+  deliveryAt: "",
+  status: "in_processing",
+  note: "",
+};
+
+const taka = (n: number) =>
+  `৳${n.toLocaleString("bn-BD", { maximumFractionDigits: 2 })}`;
 
 type Tab = "pending" | "in_processing" | "completed";
 
@@ -79,6 +137,11 @@ export default function AdminPanelPage() {
   const [documentStorage, setDocumentStorage] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmOrder, setConfirmOrder] = useState<AdminOrder | null>(null);
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<AdminOrder | null>(null);
+  const [manualForm, setManualForm] = useState<ManualForm>(EMPTY_MANUAL_FORM);
+  const [savingManual, setSavingManual] = useState(false);
 
   const loadOrders = useCallback(async () => {
     const res = await fetch("/api/requests", { credentials: "same-origin" });
@@ -141,6 +204,105 @@ export default function AdminPanelPage() {
       }
     } catch {
       showToast("স্ট্যাটাস আপডেট করা যায়নি — আবার চেষ্টা করুন");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openManualForm = (order?: AdminOrder) => {
+    if (order) {
+      setEditingOrder(order);
+      setManualForm({
+        source: order.source || "facebook",
+        name: order.name,
+        phone: order.phone || "",
+        whatsapp: order.whatsapp || "",
+        serviceId: order.serviceId || "custom",
+        service: order.service,
+        totalAmount: String(order.totalAmount ?? ""),
+        advancePaid: String(order.advancePaid ?? ""),
+        paymentMethod: order.paymentMethod || "bkash",
+        deliveryAt: order.deliveryAt
+          ? new Date(order.deliveryAt).toISOString().slice(0, 16)
+          : "",
+        status: order.status === "cancelled" ? "pending" : order.status,
+        note: order.note || "",
+      });
+    } else {
+      setEditingOrder(null);
+      setManualForm(EMPTY_MANUAL_FORM);
+    }
+    setShowManualForm(true);
+  };
+
+  const submitManualForm = async () => {
+    const serviceTitle =
+      manualForm.serviceId === "custom"
+        ? manualForm.service.trim()
+        : SERVICES.find((s) => s.id === manualForm.serviceId)?.titleBn ||
+          manualForm.service.trim();
+    setSavingManual(true);
+    try {
+      const payload = {
+        ...manualForm,
+        service: serviceTitle,
+        totalAmount: Number(manualForm.totalAmount || 0),
+        advancePaid: Number(manualForm.advancePaid || 0),
+      };
+      const res = editingOrder
+        ? await fetch(`/api/requests/${editingOrder.id}`, {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ manualOrder: payload }),
+          })
+        : await fetch("/api/admin/manual-orders", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || "save failed");
+      await loadOrders();
+      setShowManualForm(false);
+      setEditingOrder(null);
+      setSourceFilter("manual");
+      showToast(
+        editingOrder
+          ? "Facebook/Manual অর্ডার আপডেট হয়েছে"
+          : "Facebook/Manual অর্ডার হিসাবের খাতায় যোগ হয়েছে"
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error && err.message
+          ? err.message
+          : "অর্ডার সংরক্ষণ করা যায়নি — আবার চেষ্টা করুন"
+      );
+    } finally {
+      setSavingManual(false);
+    }
+  };
+
+  const deleteManualOrder = async (order: AdminOrder) => {
+    if (
+      !window.confirm(
+        `“${order.service}” (${order.name}) অর্ডারটি মুছে ফেলবেন? হিসাব থেকেও বাদ যাবে।`
+      )
+    ) {
+      return;
+    }
+    setBusyId(order.id);
+    try {
+      const res = await fetch(`/api/requests/${order.id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      if (!res.ok) throw new Error("delete failed");
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      showToast("অর্ডার মুছে ফেলা হয়েছে");
+    } catch {
+      showToast("অর্ডার মুছে ফেলা যায়নি — আবার চেষ্টা করুন");
     } finally {
       setBusyId(null);
     }
@@ -227,13 +389,18 @@ export default function AdminPanelPage() {
     );
   }
 
+  const filteredOrders = orders.filter((o) =>
+    matchesSourceFilter(o, sourceFilter)
+  );
   const counts: Record<Tab, number> = {
-    pending: orders.filter((o) => o.status === "pending").length,
-    in_processing: orders.filter((o) => o.status === "in_processing").length,
-    completed: orders.filter((o) => o.status === "completed").length,
+    pending: filteredOrders.filter((o) => o.status === "pending").length,
+    in_processing: filteredOrders.filter((o) => o.status === "in_processing")
+      .length,
+    completed: filteredOrders.filter((o) => o.status === "completed").length,
   };
-  const cancelled = orders.filter((o) => o.status === "cancelled");
-  const visible = orders.filter((o) => o.status === tab);
+  const cancelled = filteredOrders.filter((o) => o.status === "cancelled");
+  const visible = filteredOrders.filter((o) => o.status === tab);
+  const accounting = manualAccounting(orders);
   const confirmMessage = confirmOrder
     ? confirmMessageBn({
         name: confirmOrder.name,
@@ -260,20 +427,83 @@ export default function AdminPanelPage() {
               {new Date(order.createdAt).toLocaleString("bn-BD")}
             </p>
           </div>
-          <span className="bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB] font-bold text-[12px] px-2.5 py-1 rounded-full">
-            {REQUEST_STATUS_LABELS_BN[order.status]}
+          <span className="flex flex-wrap gap-2">
+            {isManualOrder(order) ? (
+              <span className="bg-[#1877F2] text-white font-bold text-[12px] px-2.5 py-1 rounded-full">
+                {SOURCE_LABELS_BN[(order.source as OrderSource) || "facebook"]}
+              </span>
+            ) : (
+              <span className="bg-[#F1F5F9] dark:bg-[#1E3A50] text-[#475569] dark:text-[#CBD5E1] font-bold text-[12px] px-2.5 py-1 rounded-full">
+                ওয়েবসাইট থেকে
+              </span>
+            )}
+            <span className="bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB] font-bold text-[12px] px-2.5 py-1 rounded-full">
+              {REQUEST_STATUS_LABELS_BN[order.status]}
+            </span>
           </span>
         </div>
 
+        {isManualOrder(order) && (
+          <div className="bg-[#EFF6FF] dark:bg-[#0A2540] border border-[#BFDBFE] dark:border-[#1D4ED8] rounded-[10px] p-3.5 flex flex-col gap-2 text-[14px]">
+            <p className="font-bold text-[#1D4ED8] dark:text-[#93C5FD] inline-flex items-center gap-2">
+              <Wallet className="w-4 h-4" />
+              আলাদা হিসাব (Facebook/Manual)
+            </p>
+            <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-[#09283C] dark:text-white">
+              <span>
+                মোট: <strong>{taka(order.totalAmount ?? 0)}</strong>
+              </span>
+              <span>
+                অগ্রিম পাওয়া: <strong>{taka(order.advancePaid ?? 0)}</strong>
+              </span>
+              <span className={dueAmount(order) > 0 ? "text-[#DC2626] dark:text-[#FCA5A5]" : "text-[#16A34A] dark:text-[#86EFAC]"}>
+                বাকি: <strong>{taka(dueAmount(order))}</strong>
+              </span>
+              {order.paymentStatus && (
+                <span>
+                  {PAYMENT_STATUS_LABELS_BN[order.paymentStatus as PaymentStatus] ??
+                    order.paymentStatus}
+                  {order.paymentMethod
+                    ? ` · ${PAYMENT_METHOD_LABELS_BN[order.paymentMethod as PaymentMethod] ?? order.paymentMethod}`
+                    : ""}
+                </span>
+              )}
+            </div>
+            {order.deliveryAt &&
+              (() => {
+                const delivery = new Date(order.deliveryAt);
+                const overdue =
+                  delivery.getTime() < Date.now() &&
+                  order.status !== "completed" &&
+                  order.status !== "cancelled";
+                return (
+                  <p
+                    className={`inline-flex items-center gap-2 font-bold ${
+                      overdue
+                        ? "text-[#DC2626] dark:text-[#FCA5A5]"
+                        : "text-[#92400E] dark:text-[#FBBF24]"
+                    }`}
+                  >
+                    <CalendarClock className="w-4 h-4" />
+                    ডেলিভারি: {delivery.toLocaleString("bn-BD")}
+                    {overdue ? " — সময় পার হয়ে গেছে!" : ""}
+                  </p>
+                );
+              })()}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2.5 text-[14px]">
           <span className="font-bold text-[#09283C] dark:text-white">{order.name}</span>
-          <a
-            href={`tel:+88${order.phone}`}
-            className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
-          >
-            <Phone className="w-3.5 h-3.5" />
-            মোবাইল: {order.phone}
-          </a>
+          {order.phone && (
+            <a
+              href={`tel:+88${order.phone}`}
+              className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
+            >
+              <Phone className="w-3.5 h-3.5" />
+              মোবাইল: {order.phone}
+            </a>
+          )}
           {order.whatsapp && order.whatsapp !== order.phone && (
             <span className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]">
               <MessageCircle className="w-3.5 h-3.5" />
@@ -440,6 +670,28 @@ export default function AdminPanelPage() {
               পেন্ডিংয়ে ফেরান
             </button>
           )}
+          {isManualOrder(order) && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => openManualForm(order)}
+                className="inline-flex items-center gap-2 bg-[#EFF6FF] dark:bg-[#0A2540] border border-[#BFDBFE] dark:border-[#1D4ED8] text-[#1D4ED8] dark:text-[#93C5FD] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer disabled:opacity-50"
+              >
+                <Pencil className="w-4 h-4" />
+                এডিট করুন
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => deleteManualOrder(order)}
+                className="inline-flex items-center gap-2 bg-white dark:bg-[#112434] border border-[#FECACA] dark:border-[#991B1B] text-[#DC2626] dark:text-[#FCA5A5] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                মুছে ফেলুন
+              </button>
+            </>
+          )}
         </div>
       </article>
     );
@@ -492,6 +744,272 @@ export default function AdminPanelPage() {
           </button>
         </div>
       </div>
+
+      {/* Source filter + Facebook/manual order entry */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="অর্ডারের উৎস">
+          {(
+            [
+              { id: "all", label: "সব অর্ডার" },
+              { id: "website", label: "ওয়েবসাইট" },
+              { id: "manual", label: "Facebook / Manual" },
+            ] as { id: SourceFilter; label: string }[]
+          ).map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => setSourceFilter(chip.id)}
+              aria-pressed={sourceFilter === chip.id}
+              className={`font-bold text-[14px] min-h-[44px] px-4 rounded-full cursor-pointer border-2 transition-colors ${
+                sourceFilter === chip.id
+                  ? chip.id === "manual"
+                    ? "bg-[#1877F2] border-[#1877F2] text-white"
+                    : "bg-[#008A78] border-[#008A78] text-white"
+                  : "bg-white dark:bg-[#112434] border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white hover:border-[#008A78]"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => openManualForm()}
+          className="inline-flex items-center gap-2 bg-[#1877F2] hover:bg-[#1466D6] text-white font-bold text-[14px] min-h-[46px] px-5 rounded-[10px] cursor-pointer shadow-sm"
+        >
+          <Plus className="w-4 h-4" />
+          Facebook অর্ডার যোগ করুন
+        </button>
+      </div>
+
+      {/* Separate Facebook/manual accounting summary */}
+      <section
+        aria-label="Facebook/Manual হিসাব"
+        className="bg-[#EFF6FF] dark:bg-[#0A2540] border border-[#BFDBFE] dark:border-[#1D4ED8] rounded-[14px] p-5 flex flex-col gap-3"
+      >
+        <h2 className="font-bold text-[#1D4ED8] dark:text-[#93C5FD] text-[17px] inline-flex items-center gap-2">
+          <Wallet className="w-5 h-5" />
+          Facebook / Manual আলাদা হিসাব ({accounting.count}টি কাজ)
+        </h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: "মোট কাজের টাকা", value: accounting.totalAmount },
+            { label: "অগ্রিম পাওয়া", value: accounting.advancePaid },
+            { label: "বাকি (Due)", value: accounting.due },
+            { label: "সম্পন্ন কাজের আয়", value: accounting.completedIncome },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="bg-white dark:bg-[#112434] border border-[#BFDBFE] dark:border-[#1E3A50] rounded-[10px] p-3.5"
+            >
+              <p className="text-[12.5px] font-bold text-[#64748B] dark:text-[#94A3B8]">
+                {item.label}
+              </p>
+              <p className="font-bold text-[20px] text-[#09283C] dark:text-white">
+                {taka(item.value)}
+              </p>
+            </div>
+          ))}
+        </div>
+        <p className="text-[12.5px] text-[#475569] dark:text-[#CBD5E1]">
+          এই হিসাব শুধু Facebook/Manual অর্ডারের — ওয়েবসাইট অর্ডার এখানে মেশে না।
+        </p>
+      </section>
+
+      {/* Facebook/manual order form */}
+      {showManualForm && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitManualForm();
+          }}
+          className="bg-white dark:bg-[#112434] border-2 border-[#1877F2] rounded-[14px] p-5 flex flex-col gap-4 shadow-sm"
+        >
+          <h2 className="font-bold text-[#09283C] dark:text-white text-[19px]">
+            {editingOrder
+              ? "Facebook/Manual অর্ডার এডিট করুন"
+              : "Facebook/Manual অর্ডার যোগ করুন"}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">উৎস</span>
+              <select
+                value={manualForm.source}
+                onChange={(e) => setManualForm({ ...manualForm, source: e.target.value })}
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              >
+                <option value="facebook">Facebook</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="offline">অফলাইন</option>
+                <option value="other">অন্যান্য</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">কাস্টমারের নাম *</span>
+              <input
+                required
+                value={manualForm.name}
+                onChange={(e) => setManualForm({ ...manualForm, name: e.target.value })}
+                placeholder="কাস্টমারের নাম"
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">মোবাইল নম্বর</span>
+              <input
+                value={manualForm.phone}
+                onChange={(e) => setManualForm({ ...manualForm, phone: e.target.value })}
+                placeholder="01XXXXXXXXX"
+                inputMode="tel"
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">WhatsApp নম্বর</span>
+              <input
+                value={manualForm.whatsapp}
+                onChange={(e) => setManualForm({ ...manualForm, whatsapp: e.target.value })}
+                placeholder="01XXXXXXXXX"
+                inputMode="tel"
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">কাজ / সেবা *</span>
+              <select
+                value={manualForm.serviceId}
+                onChange={(e) => setManualForm({ ...manualForm, serviceId: e.target.value })}
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              >
+                {SERVICES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.titleBn}
+                  </option>
+                ))}
+                <option value="custom">অন্য কাজ (নিজে লিখুন)</option>
+              </select>
+            </label>
+            {manualForm.serviceId === "custom" && (
+              <label className="flex flex-col gap-1.5">
+                <span className="font-bold text-[13px] text-[#09283C] dark:text-white">কাজের নাম *</span>
+                <input
+                  required
+                  value={manualForm.service}
+                  onChange={(e) => setManualForm({ ...manualForm, service: e.target.value })}
+                  placeholder="যেমন: Facebook পেজ সেটআপ"
+                  className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+                />
+              </label>
+            )}
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">মোট টাকা (৳) *</span>
+              <input
+                required
+                type="number"
+                min="0"
+                value={manualForm.totalAmount}
+                onChange={(e) => setManualForm({ ...manualForm, totalAmount: e.target.value })}
+                placeholder="যেমন: 500"
+                inputMode="numeric"
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">অগ্রিম পাওয়া (৳)</span>
+              <input
+                type="number"
+                min="0"
+                value={manualForm.advancePaid}
+                onChange={(e) => setManualForm({ ...manualForm, advancePaid: e.target.value })}
+                placeholder="যেমন: 200"
+                inputMode="numeric"
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">পেমেন্ট মাধ্যম</span>
+              <select
+                value={manualForm.paymentMethod}
+                onChange={(e) => setManualForm({ ...manualForm, paymentMethod: e.target.value })}
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              >
+                <option value="bkash">bKash</option>
+                <option value="nagad">Nagad</option>
+                <option value="cash">ক্যাশ</option>
+                <option value="bank">ব্যাংক</option>
+                <option value="other">অন্যান্য</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">ডেলিভারির তারিখ ও সময় *</span>
+              <input
+                required
+                type="datetime-local"
+                value={manualForm.deliveryAt}
+                onChange={(e) => setManualForm({ ...manualForm, deliveryAt: e.target.value })}
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">স্ট্যাটাস</span>
+              <select
+                value={manualForm.status}
+                onChange={(e) => setManualForm({ ...manualForm, status: e.target.value })}
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              >
+                <option value="pending">পেন্ডিং</option>
+                <option value="in_processing">প্রসেসিংয়ে আছে</option>
+                <option value="completed">সম্পন্ন</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 sm:col-span-2">
+              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">বিস্তারিত / নোট</span>
+              <textarea
+                value={manualForm.note}
+                onChange={(e) => setManualForm({ ...manualForm, note: e.target.value })}
+                placeholder="কাজের বিস্তারিত লিখুন"
+                rows={3}
+                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] px-3 py-2.5 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
+              />
+            </label>
+          </div>
+          <p className="text-[14px] font-bold text-[#09283C] dark:text-white">
+            বাকি থাকবে:{" "}
+            <span className="text-[#DC2626] dark:text-[#FCA5A5]">
+              {taka(
+                dueAmount({
+                  totalAmount: Number(manualForm.totalAmount || 0),
+                  advancePaid: Number(manualForm.advancePaid || 0),
+                })
+              )}
+            </span>
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="submit"
+              disabled={savingManual}
+              className="inline-flex items-center gap-2 bg-[#1877F2] hover:bg-[#1466D6] text-white font-bold text-[15px] min-h-[48px] px-6 rounded-[10px] cursor-pointer disabled:opacity-50"
+            >
+              <Check className="w-4 h-4" />
+              {savingManual
+                ? "সংরক্ষণ হচ্ছে..."
+                : editingOrder
+                  ? "আপডেট সংরক্ষণ করুন"
+                  : "হিসাবের খাতায় যোগ করুন"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowManualForm(false);
+                setEditingOrder(null);
+              }}
+              className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[48px] px-5 rounded-[10px] cursor-pointer"
+            >
+              বাতিল
+            </button>
+          </div>
+        </form>
+      )}
 
       {storageUnavailable && (
         <div className="bg-[#FEF2F2] dark:bg-[#450A0A] border border-[#FECACA] dark:border-[#991B1B] text-[#991B1B] dark:text-[#FCA5A5] rounded-[12px] p-4 text-[14px] font-bold">
