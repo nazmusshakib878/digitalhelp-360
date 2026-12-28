@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { deleteRequest, updateRequestStatus } from "@/lib/store";
 import { requireAdmin } from "@/lib/admin-auth";
-import { isRequestStatus } from "@/lib/status";
+import { normalizeRequestStatus } from "@/lib/status";
 
 export async function PATCH(
   req: Request,
@@ -16,11 +16,12 @@ export async function PATCH(
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
-  if (!isRequestStatus(body.status)) {
+  const status = normalizeRequestStatus(body.status);
+  if (!status) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
   try {
-    const updated = await updateRequestStatus(id, body.status);
+    const updated = await updateRequestStatus(id, status);
     if (!updated) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }

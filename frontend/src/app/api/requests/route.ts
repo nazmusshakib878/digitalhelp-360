@@ -7,17 +7,40 @@ import {
   ServiceRequest,
 } from "@/lib/store";
 import { requireAdmin } from "@/lib/admin-auth";
-import { normalizeBdPhone } from "@/lib/phone";
+import { SERVICES } from "@/data/services";
+import {
+  DocumentMeta,
+  makeOrderReference,
+  validateFiles,
+  validateOrderPayload,
+} from "@/lib/order";
+import {
+  documentStorageAvailable,
+  signedDocumentUrl,
+  uploadOrderDocuments,
+} from "@/lib/documents";
 
 export async function GET(req: Request) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   try {
     const requests = await listRequests();
-    // `storage` lets the admin panel warn when no durable backend is
-    // configured ("unavailable": list is empty and bookings get a 500).
+    // Attach short-lived signed URLs for really-uploaded documents.
+    // Best effort: a failed sign leaves the file name visible in admin.
+    for (const request of requests) {
+      for (const doc of request.documents ?? []) {
+        if (doc.uploaded && doc.storagePath) {
+          doc.signedUrl =
+            (await signedDocumentUrl(doc.storagePath)) ?? undefined;
+        }
+      }
+    }
     return NextResponse.json(
-      { requests, storage: storageMode() },
+      {
+        requests,
+        storage: storageMode(),
+        documentStorage: documentStorageAvailable(),
+      },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
@@ -29,49 +52,115 @@ export async function GET(req: Request) {
   }
 }
 
+/**
+ * Create an order / service request.
+ * Accepts JSON (legacy lead form + structured order payload) or
+ * multipart/form-data with a `payload` JSON field and `documents` files.
+ * Documents upload to private Supabase storage when configured; when it
+ * is not, order info is saved and documentsPendingWhatsApp=true tells the
+ * UI to ask for the files on WhatsApp. Uploads are never faked.
+ */
 export async function POST(req: Request) {
   let body: Record<string, unknown>;
+  let files: File[] = [];
+  const contentType = req.headers.get("content-type") || "";
   try {
-    body = await req.json();
+    if (contentType.includes("multipart/form-data")) {
+      const form = await req.formData();
+      const payloadRaw = form.get("payload");
+      body =
+        typeof payloadRaw === "string" && payloadRaw
+          ? (JSON.parse(payloadRaw) as Record<string, unknown>)
+          : {};
+      files = form
+        .getAll("documents")
+        .filter(
+          (entry): entry is File => entry instanceof File && entry.size > 0
+        );
+    } else {
+      body = (await req.json()) as Record<string, unknown>;
+    }
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
-  const name = String(body.name || "").trim();
-  const phoneRaw = String(body.phone || "").trim();
-  const service = String(body.service || "").trim();
-  const note = String(body.note || "").trim();
-  const phone = normalizeBdPhone(phoneRaw);
 
-  if (name.length < 2 || name.length > 100) {
-    return NextResponse.json({ error: "সঠিক নাম দিন (২–১০০ অক্ষর)" }, { status: 400 });
+  const validation = validateOrderPayload(
+    body,
+    SERVICES.map((s) => s.id)
+  );
+  if (!validation.ok) {
+    return NextResponse.json({ error: validation.error }, { status: 400 });
   }
-  if (!phone) {
-    return NextResponse.json(
-      { error: "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)" },
-      { status: 400 }
-    );
+  const input = validation.value;
+
+  const fileError = validateFiles(files);
+  if (fileError) {
+    return NextResponse.json({ error: fileError }, { status: 400 });
   }
-  if (!service || service.length > 200) {
-    return NextResponse.json({ error: "সেবা নির্বাচন করুন" }, { status: 400 });
-  }
-  if (note.length > 1000) {
-    return NextResponse.json({ error: "বিস্তারিত সর্বোচ্চ ১০০০ অক্ষর হতে পারে" }, { status: 400 });
+
+  const serviceTitle =
+    input.serviceTitle ||
+    SERVICES.find((s) => s.id === input.serviceId)?.titleBn ||
+    input.serviceId;
+  const now = new Date();
+  const id = `req-${randomUUID()}`;
+  const reference = makeOrderReference(now, randomUUID());
+
+  let documents: DocumentMeta[] = [];
+  let documentsUploaded = false;
+  if (files.length > 0) {
+    if (documentStorageAvailable()) {
+      try {
+        documents = await uploadOrderDocuments(id, files);
+        documentsUploaded = true;
+      } catch (err) {
+        console.error("Document upload failed:", err);
+        return NextResponse.json(
+          {
+            error:
+              "ডকুমেন্ট আপলোড করা যায়নি। আবার চেষ্টা করুন, অথবা অর্ডার করে WhatsApp-এ ডকুমেন্ট পাঠান।",
+          },
+          { status: 502 }
+        );
+      }
+    } else {
+      documents = files.map((file) => ({
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        uploaded: false,
+      }));
+    }
   }
 
   const newRequest: ServiceRequest = {
-    id: `req-${randomUUID()}`,
-    name,
-    phone,
-    service,
-    note,
+    id,
+    reference,
+    name: input.name,
+    phone: input.phone,
+    whatsapp: input.whatsapp,
+    email: input.email,
+    serviceId: input.serviceId,
+    service: serviceTitle,
+    note: input.note,
+    deadline: input.deadline,
+    extraFields: input.extraFields,
+    documents,
     status: "pending",
-    createdAt: new Date().toISOString(),
+    createdAt: now.toISOString(),
   };
   try {
     const saved = await createRequest(newRequest);
-    return NextResponse.json({ request: saved }, { status: 201 });
+    return NextResponse.json(
+      {
+        request: saved,
+        reference,
+        documentsUploaded,
+        documentsPendingWhatsApp: files.length > 0 && !documentsUploaded,
+      },
+      { status: 201 }
+    );
   } catch (err) {
-    // Includes "no durable storage in production" — never fake success.
     console.error("Failed to save service request:", err);
     return NextResponse.json(
       { error: "অনুরোধ সংরক্ষণ করা যায়নি। অনুগ্রহ করে WhatsApp-এ যোগাযোগ করুন।" },

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
-import type { RequestStatus } from "@/lib/status";
+import { normalizeRequestStatus, type RequestStatus } from "@/lib/status";
+import type { DocumentMeta } from "@/lib/order";
 
 /**
  * Persistence for service requests + the trending banner.
@@ -28,10 +29,21 @@ import type { RequestStatus } from "@/lib/status";
 
 export type ServiceRequest = {
   id: string;
+  /** Human-friendly order reference shown to the customer (DH360-…). */
+  reference?: string;
   name: string;
   phone: string;
+  whatsapp?: string;
+  email?: string;
+  /** Catalogue service id when ordered via /order ("" for legacy leads). */
+  serviceId?: string;
   service: string;
   note: string;
+  deadline?: string;
+  /** Allowlisted service-specific information from the order form. */
+  extraFields?: Record<string, string>;
+  /** Document metadata; `uploaded` is true only for real server storage. */
+  documents?: DocumentMeta[];
   status: RequestStatus;
   createdAt: string;
 };
@@ -80,7 +92,9 @@ export class StoreUnavailableError extends Error {
 
 export type StorageMode = "supabase" | "file" | "unavailable";
 
-function supabaseConfig(): { url: string; serviceRoleKey: string } | null {
+export type SupabaseConfig = { url: string; serviceRoleKey: string };
+
+export function supabaseConfig(): SupabaseConfig | null {
   const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "")
     .trim()
     .replace(/\/+$/, "");
@@ -105,24 +119,47 @@ export function storageMode(): StorageMode {
 
 type ServiceRequestRow = {
   id: string;
+  reference?: string | null;
   name: string;
   phone: string;
+  whatsapp?: string | null;
+  email?: string | null;
+  service_id?: string | null;
   service: string;
   note: string | null;
-  status: RequestStatus;
+  deadline?: string | null;
+  extra_fields?: Record<string, string> | null;
+  documents?: DocumentMeta[] | null;
+  status: string;
   created_at: string;
 };
 
 function rowToRequest(row: ServiceRequestRow): ServiceRequest {
   return {
     id: row.id,
+    reference: row.reference ?? undefined,
     name: row.name,
     phone: row.phone,
+    whatsapp: row.whatsapp ?? "",
+    email: row.email ?? "",
+    serviceId: row.service_id ?? "",
     service: row.service,
     note: row.note ?? "",
-    status: row.status,
+    deadline: row.deadline ?? "",
+    extraFields:
+      row.extra_fields && typeof row.extra_fields === "object"
+        ? row.extra_fields
+        : {},
+    documents: Array.isArray(row.documents) ? row.documents : [],
+    status: normalizeRequestStatus(row.status) ?? "pending",
     createdAt: row.created_at,
   };
+}
+
+/** DB check constraint historically allowed in_progress; write that value
+ *  so inserts keep working before schema.sql is re-run (it now allows both). */
+function statusForDb(status: RequestStatus): string {
+  return status === "in_processing" ? "in_progress" : status;
 }
 
 async function supabaseFetch<T>(
@@ -154,7 +191,9 @@ async function supabaseFetch<T>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-const REQUEST_COLUMNS = "id,name,phone,service,note,status,created_at";
+const REQUEST_COLUMNS =
+  "id,reference,name,phone,whatsapp,email,service_id,service,note,deadline,extra_fields,documents,status,created_at";
+const LEGACY_REQUEST_COLUMNS = "id,name,phone,service,note,status,created_at";
 
 /* ------------------------------------------------------------------ */
 /* Local file backend (development / persistent-disk hosting)          */
@@ -203,14 +242,42 @@ function sanitizeTrending(value: unknown): TrendingBanner {
 export async function listRequests(): Promise<ServiceRequest[]> {
   const config = supabaseConfig();
   if (config) {
-    const rows = await supabaseFetch<ServiceRequestRow[]>(
-      config,
-      `service_requests?select=${REQUEST_COLUMNS}&order=created_at.desc&limit=1000`
-    );
-    return rows.map(rowToRequest);
+    try {
+      const rows = await supabaseFetch<ServiceRequestRow[]>(
+        config,
+        `service_requests?select=${REQUEST_COLUMNS}&order=created_at.desc&limit=1000`
+      );
+      return rows.map(rowToRequest);
+    } catch {
+      // Extended columns missing (schema.sql not re-run yet): legacy read.
+      const rows = await supabaseFetch<ServiceRequestRow[]>(
+        config,
+        `service_requests?select=${LEGACY_REQUEST_COLUMNS}&order=created_at.desc&limit=1000`
+      );
+      return rows.map(rowToRequest);
+    }
   }
   if (isEphemeralProduction()) return [];
-  return readFileDb().requests;
+  return readFileDb().requests.map((r) => ({
+    ...r,
+    status: normalizeRequestStatus(r.status) ?? "pending",
+  }));
+}
+
+/** Find one order by its human reference or internal id (status lookup). */
+export async function findRequestByReference(
+  referenceOrId: string
+): Promise<ServiceRequest | null> {
+  const needle = referenceOrId.trim().toLowerCase();
+  if (!needle) return null;
+  const all = await listRequests();
+  return (
+    all.find(
+      (r) =>
+        r.id.toLowerCase() === needle ||
+        (r.reference ?? "").toLowerCase() === needle
+    ) ?? null
+  );
 }
 
 export async function createRequest(
@@ -218,24 +285,75 @@ export async function createRequest(
 ): Promise<ServiceRequest> {
   const config = supabaseConfig();
   if (config) {
-    const rows = await supabaseFetch<ServiceRequestRow[]>(
-      config,
-      `service_requests?select=${REQUEST_COLUMNS}`,
-      {
-        method: "POST",
-        prefer: "return=representation",
-        body: {
-          id: request.id,
-          name: request.name,
-          phone: request.phone,
-          service: request.service,
-          note: request.note,
-          status: request.status,
-          created_at: request.createdAt,
-        },
-      }
-    );
-    return rows[0] ? rowToRequest(rows[0]) : request;
+    try {
+      const rows = await supabaseFetch<ServiceRequestRow[]>(
+        config,
+        `service_requests?select=${REQUEST_COLUMNS}`,
+        {
+          method: "POST",
+          prefer: "return=representation",
+          body: {
+            id: request.id,
+            reference: request.reference ?? null,
+            name: request.name,
+            phone: request.phone,
+            whatsapp: request.whatsapp ?? "",
+            email: request.email ?? "",
+            service_id: request.serviceId ?? "",
+            service: request.service,
+            note: request.note,
+            deadline: request.deadline ?? "",
+            extra_fields: request.extraFields ?? {},
+            documents: request.documents ?? [],
+            status: statusForDb(request.status),
+            created_at: request.createdAt,
+          },
+        }
+      );
+      return rows[0] ? { ...request, ...rowToRequest(rows[0]) } : request;
+    } catch (err) {
+      // Extended columns missing (schema.sql not re-run yet): save the
+      // order with legacy columns and fold the extra info into the note
+      // (DB caps note at 1000 chars) instead of losing the order.
+      console.error(
+        "Extended service_requests insert failed, retrying legacy:",
+        err
+      );
+      const summary = [
+        request.reference ? `Ref: ${request.reference}` : null,
+        request.whatsapp ? `WhatsApp: ${request.whatsapp}` : null,
+        request.email ? `Email: ${request.email}` : null,
+        request.deadline ? `Deadline: ${request.deadline}` : null,
+        ...Object.entries(request.extraFields ?? {}).map(
+          ([k, v]) => `${k}: ${v}`
+        ),
+        ...(request.documents ?? []).map(
+          (d) => `Doc: ${d.name}${d.uploaded ? " (uploaded)" : " (WhatsApp)"}`
+        ),
+        request.note || null,
+      ]
+        .filter(Boolean)
+        .join("; ")
+        .slice(0, 1000);
+      const rows = await supabaseFetch<ServiceRequestRow[]>(
+        config,
+        `service_requests?select=${LEGACY_REQUEST_COLUMNS}`,
+        {
+          method: "POST",
+          prefer: "return=representation",
+          body: {
+            id: request.id,
+            name: request.name,
+            phone: request.phone,
+            service: request.service,
+            note: summary,
+            status: statusForDb(request.status),
+            created_at: request.createdAt,
+          },
+        }
+      );
+      return rows[0] ? { ...request, note: summary } : request;
+    }
   }
   if (isEphemeralProduction()) throw new StoreUnavailableError();
   const db = readFileDb();
@@ -250,11 +368,28 @@ export async function updateRequestStatus(
 ): Promise<ServiceRequest | null> {
   const config = supabaseConfig();
   if (config) {
-    const rows = await supabaseFetch<ServiceRequestRow[]>(
-      config,
-      `service_requests?id=eq.${encodeURIComponent(id)}&select=${REQUEST_COLUMNS}`,
-      { method: "PATCH", prefer: "return=representation", body: { status } }
-    );
+    let rows: ServiceRequestRow[];
+    try {
+      rows = await supabaseFetch<ServiceRequestRow[]>(
+        config,
+        `service_requests?id=eq.${encodeURIComponent(id)}&select=${REQUEST_COLUMNS}`,
+        {
+          method: "PATCH",
+          prefer: "return=representation",
+          body: { status: statusForDb(status) },
+        }
+      );
+    } catch {
+      rows = await supabaseFetch<ServiceRequestRow[]>(
+        config,
+        `service_requests?id=eq.${encodeURIComponent(id)}&select=${LEGACY_REQUEST_COLUMNS}`,
+        {
+          method: "PATCH",
+          prefer: "return=representation",
+          body: { status: statusForDb(status) },
+        }
+      );
+    }
     return rows[0] ? rowToRequest(rows[0]) : null;
   }
   if (isEphemeralProduction()) throw new StoreUnavailableError();

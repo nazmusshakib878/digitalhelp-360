@@ -59,7 +59,7 @@ export default async function ServiceDetailPage({
     },
     {
       q: "কীভাবে শুরু করব?",
-      a: "এই পেজের “সহায়তা নিন” বাটনে নাম ও মোবাইল নম্বর দিয়ে অনুরোধ পাঠান, অথবা সরাসরি WhatsApp/কলে যোগাযোগ করুন। প্রয়োজনীয় তথ্য জানার পর পরবর্তী ধাপ জানানো হবে।",
+      a: "এই পেজের “অর্ডার করুন” বাটনে আপনার তথ্য ও প্রয়োজনীয় ডকুমেন্টসহ অর্ডার জমা দিন, অথবা সরাসরি WhatsApp/কলে যোগাযোগ করুন। অর্ডার Accept হলে WhatsApp-এ কনফার্ম মেসেজ পাবেন।",
     },
   ];
 
@@ -88,10 +88,7 @@ export default async function ServiceDetailPage({
         </p>
 
         <div className="flex flex-wrap gap-3 pt-1">
-          <ServiceBookingButton
-            serviceTitleBn={service.titleBn}
-            serviceTitleEn={service.titleEn}
-          />
+          <ServiceBookingButton serviceId={service.id} />
           <a
             href="https://wa.me/8801926801880"
             target="_blank"
@@ -207,10 +204,7 @@ export default async function ServiceDetailPage({
           ))}
         </div>
         <div className="flex flex-wrap gap-3 mt-6">
-          <ServiceBookingButton
-            serviceTitleBn={service.titleBn}
-            serviceTitleEn={service.titleEn}
-          />
+          <ServiceBookingButton serviceId={service.id} />
           <a
             href="https://wa.me/8801926801880"
             target="_blank"

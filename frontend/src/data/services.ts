@@ -43,6 +43,27 @@ export const SERVICES: ServiceItem[] = [
     actionType: "link",
   },
   {
+    id: "bdjobs-account",
+    titleBn: "Bdjobs অ্যাকাউন্ট আপডেট",
+    titleEn: "Bdjobs Account Update",
+    descBn: "Bdjobs প্রোফাইল সম্পূর্ণ ও হালনাগাদ করে চাকরিদাতাদের কাছে নিজেকে তুলে ধরুন।",
+    descEn: "Complete and update your Bdjobs profile so employers can find you.",
+    accent: "blue",
+    href: "/services/bdjobs-account",
+    actionType: "book",
+  },
+  {
+    id: "linkedin-profile",
+    titleBn: "LinkedIn প্রোফাইল আপডেট",
+    titleEn: "LinkedIn Profile Update",
+    descBn: "পেশাদার LinkedIn প্রোফাইল সাজিয়ে নিয়োগদাতাদের নজরে আসুন।",
+    descEn: "Polish your LinkedIn profile to stand out to recruiters.",
+    accent: "blue",
+    href: "/services/linkedin-profile",
+    actionType: "book",
+  },
+  {
+    // Kept so the old combined route /services/bdjobs-linkedin keeps working.
     id: "bdjobs-linkedin",
     titleBn: "Bdjobs ও LinkedIn প্রোফাইল",
     titleEn: "Bdjobs & LinkedIn Profile Services",
@@ -154,6 +175,73 @@ export const SERVICES: ServiceItem[] = [
   },
 ];
 
+/**
+ * The four services highlighted at the front of the homepage and the
+ * user panel (owner's instruction). Order matters: CV, Bdjobs, LinkedIn,
+ * National University. Copy is truthful — no price/deadline/guarantee.
+ */
+export type HighlightService = {
+  id: string;
+  badgeBn: string;
+  badgeEn: string;
+  benefitBn: string;
+  benefitEn: string;
+  documentsHintBn: string;
+  documentsHintEn: string;
+  detailsHref: string;
+};
+
+export const HIGHLIGHT_SERVICES: HighlightService[] = [
+  {
+    id: "cv-resume",
+    badgeBn: "সবচেয়ে জনপ্রিয়",
+    badgeEn: "Most popular",
+    benefitBn:
+      "আপনার শিক্ষা ও অভিজ্ঞতা সাজিয়ে পরিষ্কার, পেশাদার ও ATS-ফ্রেন্ডলি সিভি তৈরি করে দেওয়া হয়। নিজে খসড়া বানাতে CV Maker-ও ব্যবহার করতে পারবেন।",
+    benefitEn:
+      "We arrange your education and experience into a clean, professional, ATS-friendly CV. You can also draft one yourself with the CV Maker.",
+    documentsHintBn: "লাগবে: শিক্ষা, অভিজ্ঞতা ও দক্ষতার তথ্য; পুরোনো সিভি থাকলে সেটি",
+    documentsHintEn: "Needed: education, experience and skills info; old CV if you have one",
+    detailsHref: "/cv-maker",
+  },
+  {
+    id: "bdjobs-account",
+    badgeBn: "চাকরি খুঁজছেন?",
+    badgeEn: "Job hunting?",
+    benefitBn:
+      "Bdjobs প্রোফাইলের শিক্ষা, অভিজ্ঞতা, দক্ষতা ও পছন্দের চাকরির অংশ সম্পূর্ণ ও হালনাগাদ করা হয়, যাতে চাকরিদাতারা সহজে খুঁজে পান।",
+    benefitEn:
+      "We complete and update your Bdjobs education, experience, skills and job preferences so employers can find you easily.",
+    documentsHintBn: "লাগবে: হালনাগাদ সিভি/তথ্য ও প্রোফাইল ছবি (পাসওয়ার্ড নয়)",
+    documentsHintEn: "Needed: updated CV/info and a profile photo (never your password)",
+    detailsHref: "/services/bdjobs-account",
+  },
+  {
+    id: "linkedin-profile",
+    badgeBn: "পেশাদার পরিচিতি",
+    badgeEn: "Professional presence",
+    benefitBn:
+      "LinkedIn হেডলাইন, সারসংক্ষেপ, অভিজ্ঞতা ও দক্ষতা সাজিয়ে পেশাদার প্রোফাইল তৈরি করা হয়, যাতে নিয়োগদাতাদের নজরে আসেন।",
+    benefitEn:
+      "We polish your LinkedIn headline, summary, experience and skills into a professional profile recruiters notice.",
+    documentsHintBn: "লাগবে: প্রোফাইল লিংক (থাকলে), সিভি/তথ্য ও ছবি (পাসওয়ার্ড নয়)",
+    documentsHintEn: "Needed: profile link if any, CV/info and a photo (never your password)",
+    detailsHref: "/services/linkedin-profile",
+  },
+  {
+    id: "nu-admission",
+    badgeBn: "ভর্তি আবেদন",
+    badgeEn: "Admission apply",
+    benefitBn:
+      "জাতীয় বিশ্ববিদ্যালয়ের অনার্স, ডিগ্রি ও মাস্টার্সের প্রাথমিক আবেদন, কলেজ/বিষয় চয়েস ও রিলিজ স্লিপে সহায়তা করা হয়।",
+    benefitEn:
+      "Help with National University Honours, Degree and Masters applications, college/subject choice and release slips.",
+    documentsHintBn: "লাগবে: SSC/HSC রোল-রেজিস্ট্রেশন-ফলাফল, ছবি ও স্বাক্ষর",
+    documentsHintEn: "Needed: SSC/HSC roll, registration and results, photo and signature",
+    detailsHref: "/admissions/national-university",
+  },
+];
+
 export type ServiceDetail = {
   /** Documents/info that are generally needed; official notice always wins. */
   documents: string[];
@@ -216,6 +304,42 @@ export const SERVICE_DETAILS: Record<string, ServiceDetail> = {
     faq: {
       q: "সিভিতে কি মিথ্যা বা বাড়তি তথ্য যোগ করা হয়?",
       a: "না। আপনার দেওয়া সত্য তথ্যই সুন্দরভাবে সাজানো হয়। ভুল তথ্য দিলে যাচাইয়ে সমস্যা হতে পারে, তাই সঠিক তথ্য দেওয়ার অনুরোধ রইল।",
+    },
+  },
+  "bdjobs-account": {
+    documents: [
+      "হালনাগাদ সিভি বা শিক্ষা ও অভিজ্ঞতার তথ্য",
+      "প্রোফাইল ছবি (পেশাদার মানের হলে ভালো)",
+      "Bdjobs অ্যাকাউন্টের ইমেইল/মোবাইল (লগইন নিজে করবেন, পাসওয়ার্ড নয়)",
+      "কোন ধরনের চাকরি খুঁজছেন তার ধারণা",
+    ],
+    helpPoints: [
+      "প্রোফাইলের শিক্ষা, অভিজ্ঞতা ও দক্ষতা অংশ সম্পূর্ণ করা",
+      "পছন্দের চাকরির ক্যাটাগরি ও প্রত্যাশা সাজানো",
+      "ছবি ও তথ্য হালনাগাদ করে প্রোফাইল আকর্ষণীয় করা",
+      "আবেদনের সময় কোন অংশে নজর দিতে হবে তার পরামর্শ",
+    ],
+    faq: {
+      q: "আমার Bdjobs পাসওয়ার্ড কি আপনাদের দিতে হবে?",
+      a: "না, পাসওয়ার্ড কাউকে দেবেন না। প্রয়োজনে আপনি নিজে লগইন করে থাকবেন, আমরা ধাপে ধাপে গাইড করব।",
+    },
+  },
+  "linkedin-profile": {
+    documents: [
+      "LinkedIn প্রোফাইল লিংক (থাকলে; না থাকলে নতুন খুলতে সহায়তা)",
+      "হালনাগাদ সিভি বা শিক্ষা ও অভিজ্ঞতার তথ্য",
+      "পেশাদার প্রোফাইল ছবি",
+      "কোন পদের জন্য প্রোফাইল সাজাতে চান তার ধারণা",
+    ],
+    helpPoints: [
+      "হেডলাইন ও সারসংক্ষেপ (About) পেশাদারভাবে সাজানো",
+      "অভিজ্ঞতা, শিক্ষা ও দক্ষতা অংশ সম্পূর্ণ করা",
+      "কীওয়ার্ড যোগ করে খুঁজে পাওয়া সহজ করা",
+      "প্রোফাইল হালনাগাদ রাখার সাধারণ পরামর্শ",
+    ],
+    faq: {
+      q: "আমার LinkedIn পাসওয়ার্ড কি আপনাদের দিতে হবে?",
+      a: "না, পাসওয়ার্ড কাউকে দেবেন না। প্রয়োজনে আপনি নিজে লগইন করে থাকবেন, আমরা ধাপে ধাপে গাইড করব।",
     },
   },
   "bdjobs-linkedin": {

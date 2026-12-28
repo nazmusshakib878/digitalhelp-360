@@ -3,27 +3,48 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   Bookmark,
+  ChevronDown,
   CreditCard,
   Download,
+  FileText,
   FileUp,
+  Headphones,
   History,
   Info,
+  MessageCircle,
+  Phone,
+  Plus,
+  RefreshCw,
+  Sparkles,
   Trash2,
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { HighlightCards } from "@/components/HighlightCards";
 import { SAMPLE_JOBS } from "@/data/jobs";
 import { isExpired, parseDeadline } from "@/lib/job-search";
 import { isValidBdPhone, normalizeBdPhone } from "@/lib/phone";
+import { FIELD_LABELS_BN, whatsappLink } from "@/lib/order";
+import {
+  normalizeRequestStatus,
+  REQUEST_STATUS_LABELS_BN,
+  type RequestStatus,
+} from "@/lib/status";
 
-type MyRequest = {
+type MyOrder = {
   id: string;
+  reference?: string;
+  serviceId?: string;
   service: string;
   name?: string;
   phone?: string;
   createdAt?: string;
   status?: string;
+  documents?: { name: string; size?: number; uploaded?: boolean }[];
+  extraFields?: Record<string, string>;
+  note?: string;
 };
 
 type LocalDoc = {
@@ -33,13 +54,27 @@ type LocalDoc = {
   addedAt: string;
 };
 
+type Profile = { name: string; phone: string; email: string };
+
 const REQUESTS_KEY = "dh360-my-requests";
 const DOCS_KEY = "dh360-local-documents";
+const PROFILE_KEY = "dh360-profile";
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"];
 const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 const TRX_RE = /^[A-Za-z0-9]{10}$/;
 const PAYMENT_NUMBER = "01926801880";
+
+const STATUS_CHIP: Record<RequestStatus, string> = {
+  pending:
+    "bg-[#FFFBEB] dark:bg-[#451A03] text-[#92400E] dark:text-[#FBBF24] border-[#FDE68A] dark:border-[#92400E]",
+  in_processing:
+    "bg-[#EFF6FF] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD] border-[#BFDBFE] dark:border-[#1E40AF]",
+  completed:
+    "bg-[#F0FDF4] dark:bg-[#052E16] text-[#166534] dark:text-[#86EFAC] border-[#BBF7D0] dark:border-[#166534]",
+  cancelled:
+    "bg-[#FEF2F2] dark:bg-[#450A0A] text-[#991B1B] dark:text-[#FCA5A5] border-[#FECACA] dark:border-[#991B1B]",
+};
 
 function readJsonArray<T>(key: string): T[] {
   try {
@@ -61,10 +96,13 @@ function downloadText(filename: string, content: string) {
 }
 
 export default function AccountPage() {
-  const { lang, openBooking, savedJobIds, toggleSaveJob, showToast } = useApp();
+  const { lang, savedJobIds, toggleSaveJob, showToast } = useApp();
   const bn = lang === "bn";
-  const [requests, setRequests] = useState<MyRequest[]>([]);
+  const [orders, setOrders] = useState<MyOrder[]>([]);
   const [docs, setDocs] = useState<LocalDoc[]>([]);
+  const [profile, setProfile] = useState<Profile>({ name: "", phone: "", email: "" });
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [claim, setClaim] = useState({
     name: "",
     phone: "",
@@ -74,13 +112,13 @@ export default function AccountPage() {
   });
   const [claimError, setClaimError] = useState<string | null>(null);
   const [claimBusy, setClaimBusy] = useState(false);
-  const [claimDone, setClaimDone] = useState<MyRequest | null>(null);
+  const [claimDone, setClaimDone] = useState<MyOrder | null>(null);
 
   // Device-local data only; account login is not active yet.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    setRequests(
-      readJsonArray<MyRequest>(REQUESTS_KEY).filter(
+    setOrders(
+      readJsonArray<MyOrder>(REQUESTS_KEY).filter(
         (r) => r && typeof r.id === "string" && typeof r.service === "string"
       )
     );
@@ -89,13 +127,98 @@ export default function AccountPage() {
         (d) => d && typeof d.key === "string" && typeof d.name === "string"
       )
     );
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        setProfile({
+          name: typeof saved.name === "string" ? saved.name : "",
+          phone: typeof saved.phone === "string" ? saved.phone : "",
+          email: typeof saved.email === "string" ? saved.email : "",
+        });
+      }
+    } catch {
+      // ignore corrupted profile
+    }
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const savedJobs = SAMPLE_JOBS.filter((job) => savedJobIds.includes(job.id));
   const now = new Date();
+  const orderDocs = orders.flatMap((order) =>
+    (order.documents ?? []).map((doc) => ({ ...doc, order }))
+  );
 
-  const handleUpload = (file: File | undefined) => {
+  const saveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (profile.phone.trim() && !normalizeBdPhone(profile.phone)) {
+      showToast(
+        bn
+          ? "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)"
+          : "Enter a valid Bangladeshi mobile number (01XXXXXXXXX)"
+      );
+      return;
+    }
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    showToast(
+      bn
+        ? "প্রোফাইল এই ব্রাউজারে সংরক্ষিত হয়েছে — অর্ডারের সময় অটো-ফিল হবে"
+        : "Profile saved in this browser — it will auto-fill orders"
+    );
+  };
+
+  /** Refresh order statuses from the server (reference + phone match). */
+  const refreshStatuses = async () => {
+    const checkable = orders.filter((o) => (o.reference || o.id) && o.phone);
+    if (checkable.length === 0) {
+      showToast(
+        bn
+          ? "স্ট্যাটাস দেখার মতো অর্ডার নেই — আগে একটি অর্ডার করুন"
+          : "No orders to check yet — place an order first"
+      );
+      return;
+    }
+    setRefreshing(true);
+    let updated = 0;
+    const next = [...orders];
+    for (const order of checkable) {
+      try {
+        const res = await fetch("/api/orders/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reference: order.reference || order.id,
+            phone: order.phone,
+          }),
+        });
+        if (!res.ok) continue;
+        const data = await res.json().catch(() => null);
+        const status = normalizeRequestStatus(data?.status);
+        if (status && status !== normalizeRequestStatus(order.status)) {
+          const idx = next.findIndex((o) => o.id === order.id);
+          if (idx >= 0) {
+            next[idx] = { ...next[idx], status };
+            updated += 1;
+          }
+        }
+      } catch {
+        // offline/server error: keep the last known status
+      }
+    }
+    setOrders(next);
+    localStorage.setItem(REQUESTS_KEY, JSON.stringify(next.slice(0, 50)));
+    setRefreshing(false);
+    showToast(
+      updated > 0
+        ? bn
+          ? `${updated}টি অর্ডারের স্ট্যাটাস আপডেট হয়েছে`
+          : `${updated} order status(es) updated`
+        : bn
+          ? "স্ট্যাটাস আগের মতোই আছে"
+          : "Statuses are unchanged"
+    );
+  };
+
+  const handleDocListAdd = (file: File | undefined) => {
     if (!file) return;
     const lower = file.name.toLowerCase();
     const extOk = ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
@@ -109,12 +232,9 @@ export default function AccountPage() {
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      showToast(
-        bn ? "ফাইলটি ৫ MB-এর বেশি — ছোট ফাইল দিন" : "File is larger than 5 MB"
-      );
+      showToast(bn ? "ফাইলটি ৫ MB-এর বেশি — ছোট ফাইল দিন" : "File is larger than 5 MB");
       return;
     }
-    // Unique key even when the same file name is added more than once.
     const doc: LocalDoc = {
       key: `${file.name}-${file.size}-${file.lastModified}-${Date.now()}`,
       name: file.name,
@@ -126,8 +246,8 @@ export default function AccountPage() {
     localStorage.setItem(DOCS_KEY, JSON.stringify(next));
     showToast(
       bn
-        ? "ফাইলটি আপলোড হয়নি — শুধু নামটি এই ব্রাউজারে তালিকাভুক্ত হয়েছে। পাঠাতে WhatsApp ব্যবহার করুন"
-        : "The file was not uploaded — only its name is listed in this browser. Use WhatsApp to send it"
+        ? "ফাইলটি আপলোড হয়নি — শুধু নামটি এই ব্রাউজারে তালিকাভুক্ত হয়েছে। পাঠাতে অর্ডারের সাথে আপলোড করুন বা WhatsApp ব্যবহার করুন"
+        : "The file was not uploaded — only its name is listed in this browser. Attach it to an order or send via WhatsApp"
     );
   };
 
@@ -135,6 +255,20 @@ export default function AccountPage() {
     const next = docs.filter((d) => d.key !== key);
     setDocs(next);
     localStorage.setItem(DOCS_KEY, JSON.stringify(next));
+  };
+
+  /** Add more documents to an existing order via WhatsApp handoff. */
+  const addMoreDocuments = (order: MyOrder, fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const names = Array.from(fileList).map((f) => f.name);
+    const reference = order.reference || order.id;
+    const message = `আসসালামু আলাইকুম, আমার “${order.service}” অর্ডারের (রেফারেন্স: ${reference}) জন্য আরো ডকুমেন্ট পাঠাচ্ছি: ${names.join(", ")}`;
+    window.open(whatsappLink(message), "_blank", "noopener,noreferrer");
+    showToast(
+      bn
+        ? "WhatsApp খুলেছে — সেখানে ফাইলগুলো অ্যাটাচ করে পাঠিয়ে দিন"
+        : "WhatsApp opened — attach the files there and send"
+    );
   };
 
   const submitClaim = async (e: React.FormEvent) => {
@@ -184,16 +318,17 @@ export default function AccountPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error || "Request failed");
-      const entry: MyRequest = {
+      const entry: MyOrder = {
         id: typeof data?.request?.id === "string" ? data.request.id : `claim-${Date.now()}`,
+        reference: typeof data?.reference === "string" ? data.reference : undefined,
         service: "Payment claim (manual verification)",
         name: claim.name.trim(),
         phone,
         createdAt: new Date().toISOString(),
-        status: "manual verification pending",
+        status: "pending",
       };
-      const next = [entry, ...requests];
-      setRequests(next);
+      const next = [entry, ...orders];
+      setOrders(next);
       localStorage.setItem(REQUESTS_KEY, JSON.stringify(next.slice(0, 50)));
       setClaimDone(entry);
       setClaim({ name: "", phone: "", method: "bKash", trxId: "", related: "" });
@@ -217,78 +352,428 @@ export default function AccountPage() {
     }
   };
 
-  const downloadReceipt = (req: MyRequest) => {
+  const downloadReceipt = (order: MyOrder) => {
+    const status = normalizeRequestStatus(order.status);
     const content = [
       "Digital Help 360 — Local receipt copy",
       "DEMO / MANUAL VERIFICATION PENDING — this is not a verified payment receipt.",
       "",
-      `Reference: ${req.id}`,
-      `Service: ${req.service}`,
-      req.name ? `Name: ${req.name}` : null,
-      req.phone ? `Phone: ${req.phone}` : null,
-      req.createdAt ? `Submitted: ${req.createdAt}` : null,
-      `Status: ${req.status || "submitted"}`,
+      `Reference: ${order.reference || order.id}`,
+      `Service: ${order.service}`,
+      order.name ? `Name: ${order.name}` : null,
+      order.phone ? `Phone: ${order.phone}` : null,
+      order.createdAt ? `Submitted: ${order.createdAt}` : null,
+      `Status: ${status ? REQUEST_STATUS_LABELS_BN[status] : order.status || "submitted"}`,
       "",
       "Generated locally in your browser. Keep your original bKash/Nagad TrxID for verification.",
     ]
       .filter(Boolean)
       .join("\n");
-    downloadText(`digitalhelp360-receipt-${req.id}.txt`, content);
+    downloadText(
+      `digitalhelp360-receipt-${order.reference || order.id}.txt`,
+      content
+    );
   };
 
   const fieldClass =
-    "w-full border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white focus:outline-none focus:border-[#008A78]";
-  const labelClass = "block font-bold text-[#10283D] text-[14px] mb-1.5";
+    "w-full border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white focus:outline-none focus:border-[#008A78]";
+  const labelClass =
+    "block font-bold text-[#10283D] dark:text-white text-[14px] mb-1.5";
   const cardClass =
-    "bg-white border border-[#E2E8F0] rounded-[16px] p-6 shadow-xs flex flex-col gap-4";
+    "bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[16px] p-5 sm:p-6 shadow-xs flex flex-col gap-4";
+  const headingClass =
+    "font-bold text-[#09283C] dark:text-white text-[20px] inline-flex items-center gap-2";
 
   return (
     <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
-      <section className={cardClass}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="bg-[#E6F5F2] text-[#008A78] p-3 rounded-[12px]">
-              <User className="w-6 h-6" />
-            </div>
+      {/* Greeting + profile */}
+      <section className="bg-gradient-to-br from-[#09283C] to-[#005B4F] text-white rounded-[18px] p-6 sm:p-7 shadow-md flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <span className="bg-white/15 border border-white/25 size-14 rounded-full flex items-center justify-center font-bold text-[20px]">
+              {profile.name.trim() ? profile.name.trim().charAt(0).toUpperCase() : <User className="w-7 h-7" />}
+            </span>
             <div>
-              <h1 className="font-bold text-[#09283C] text-[24px]">
-                {bn ? "আমার অ্যাকাউন্ট" : "My Account"}
+              <h1 className="font-bold text-[24px] leading-[1.3]">
+                {profile.name.trim()
+                  ? bn
+                    ? `আসসালামু আলাইকুম, ${profile.name.trim()}`
+                    : `Hello, ${profile.name.trim()}`
+                  : bn
+                    ? "আমার অ্যাকাউন্ট"
+                    : "My Account"}
               </h1>
-              <p className="text-[#64748B] text-[14px]">
+              <p className="text-[#CBD5E1] text-[14px]">
                 {bn
                   ? "লগইন এখনো চালু হয়নি — এই পেজের তথ্য শুধু এই ডিভাইস/ব্রাউজারেই থাকে"
                   : "Login is not active yet — everything on this page stays on this device/browser"}
               </p>
             </div>
           </div>
+          <Link
+            href="/order"
+            className="inline-flex items-center gap-2 bg-[#20C8AB] hover:bg-[#19B297] text-[#09283C] font-bold text-[15px] min-h-[48px] px-5 rounded-[10px] transition-colors"
+          >
+            <Plus className="w-5 h-5" />
+            {bn ? "নতুন অর্ডার" : "New order"}
+          </Link>
+        </div>
+        <form
+          onSubmit={saveProfile}
+          className="bg-white/10 border border-white/20 rounded-[14px] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3"
+        >
+          <div>
+            <label htmlFor="profile-name" className="block font-bold text-[13px] mb-1.5">
+              {bn ? "আপনার নাম" : "Your name"}
+            </label>
+            <input
+              id="profile-name"
+              autoComplete="name"
+              value={profile.name}
+              onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+              className="w-full border border-white/30 rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white text-[#09283C]"
+            />
+          </div>
+          <div>
+            <label htmlFor="profile-phone" className="block font-bold text-[13px] mb-1.5">
+              {bn ? "মোবাইল নম্বর" : "Mobile number"}
+            </label>
+            <input
+              id="profile-phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="01XXXXXXXXX"
+              value={profile.phone}
+              onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+              className="w-full border border-white/30 rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white text-[#09283C]"
+            />
+          </div>
+          <div>
+            <label htmlFor="profile-email" className="block font-bold text-[13px] mb-1.5">
+              {bn ? "ইমেইল (ঐচ্ছিক)" : "Email (optional)"}
+            </label>
+            <input
+              id="profile-email"
+              type="email"
+              autoComplete="email"
+              value={profile.email}
+              onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+              className="w-full border border-white/30 rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white text-[#09283C]"
+            />
+          </div>
+          <button
+            type="submit"
+            className="sm:col-span-3 justify-self-start bg-white hover:bg-[#E6F5F2] text-[#09283C] font-bold text-[14px] min-h-[44px] px-5 rounded-[10px] cursor-pointer transition-colors"
+          >
+            {bn ? "প্রোফাইল সংরক্ষণ করুন" : "Save profile"}
+          </button>
+        </form>
+      </section>
+
+      {/* Highlight quick actions */}
+      <section aria-labelledby="quick-actions-heading" className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="quick-actions-heading" className={headingClass}>
+            <Sparkles className="w-5 h-5 text-[#D97706]" />
+            {bn ? "বিশেষ সেবা — সরাসরি অর্ডার করুন" : "Featured services — order directly"}
+          </h2>
+          <Link
+            href="/services"
+            className="inline-flex items-center gap-1 text-[#008A78] dark:text-[#20C8AB] font-bold text-[14px] hover:underline shrink-0"
+          >
+            {bn ? "সব সেবা" : "All services"}
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+        <HighlightCards variant="account" />
+      </section>
+
+      {/* My orders */}
+      <section className={cardClass} aria-labelledby="my-orders-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="my-orders-heading" className={headingClass}>
+            <History className="w-5 h-5 text-[#008A78] dark:text-[#20C8AB]" />
+            {bn ? "আমার অর্ডার" : "My Orders"}
+          </h2>
           <button
             type="button"
-            onClick={() => openBooking("নতুন আবেদন সহায়তা")}
-            className="bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+            onClick={refreshStatuses}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[42px] px-4 rounded-[10px] cursor-pointer hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] disabled:opacity-50"
           >
-            {bn ? "+ নতুন আবেদন" : "+ New request"}
+            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+            {bn ? "স্ট্যাটাস রিফ্রেশ করুন" : "Refresh status"}
           </button>
         </div>
-        <p className="inline-flex items-start gap-2 bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-[13px] font-medium px-3 py-2.5 rounded-[10px]">
-          <Info className="w-4 h-4 shrink-0 mt-0.5" />
+        {orders.length === 0 ? (
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
+              {bn
+                ? "এই ব্রাউজার থেকে এখনো কোনো অর্ডার করা হয়নি। উপরের বিশেষ সেবা থেকে অর্ডার করলে তার রেফারেন্স ও স্ট্যাটাস এখানে দেখা যাবে।"
+                : "No orders from this browser yet. Order a featured service above and its reference and status will appear here."}
+            </p>
+            <Link
+              href="/order?service=cv-resume"
+              className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-5 rounded-[10px]"
+            >
+              {bn ? "প্রথম অর্ডার করুন" : "Place your first order"}
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {orders.map((order) => {
+              const status = normalizeRequestStatus(order.status) ?? "pending";
+              const expanded = expandedId === order.id;
+              const reference = order.reference || order.id;
+              return (
+                <li
+                  key={order.id}
+                  className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[12px] overflow-hidden"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#09283C] dark:text-white text-[15px]">
+                        {order.service}
+                      </p>
+                      <p className="text-[#64748B] dark:text-[#94A3B8] text-[13px]">
+                        {bn ? "রেফারেন্স" : "Reference"}: {reference}
+                        {order.createdAt
+                          ? ` · ${new Date(order.createdAt).toLocaleString(bn ? "bn-BD" : "en-GB")}`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`border font-bold text-[12px] px-2.5 py-1 rounded-full ${STATUS_CHIP[status]}`}
+                      >
+                        {bn ? REQUEST_STATUS_LABELS_BN[status] : status.replace("_", " ")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(expanded ? null : order.id)}
+                        aria-expanded={expanded}
+                        className="inline-flex items-center gap-1 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[40px] px-3 rounded-[10px] cursor-pointer"
+                      >
+                        {bn ? "বিস্তারিত" : "Details"}
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform ${expanded ? "rotate-180" : ""}`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                  {expanded && (
+                    <div className="border-t border-[#E2E8F0] dark:border-[#23415C] bg-[#F5F8FA] dark:bg-[#0B1924] px-4 py-4 flex flex-col gap-3 text-[14px]">
+                      <p className="text-[#475569] dark:text-[#CBD5E1]">
+                        {status === "pending" &&
+                          (bn
+                            ? "অর্ডার জমা হয়েছে — আমরা Accept করলে WhatsApp-এ কনফার্ম মেসেজ পাবেন এবং স্ট্যাটাস “প্রসেসিংয়ে আছে” হবে।"
+                            : "Order submitted — once we accept, you get a WhatsApp confirm message and the status becomes In Processing.")}
+                        {status === "in_processing" &&
+                          (bn
+                            ? "অর্ডার গৃহীত হয়েছে এবং কাজ চলছে।"
+                            : "Order accepted and work is in progress.")}
+                        {status === "completed" &&
+                          (bn ? "কাজ সম্পন্ন হয়েছে।" : "Work completed.")}
+                        {status === "cancelled" &&
+                          (bn
+                            ? "অর্ডারটি বাতিল হয়েছে। প্রয়োজনে WhatsApp-এ যোগাযোগ করুন।"
+                            : "This order was cancelled. Contact us on WhatsApp if needed.")}
+                      </p>
+                      {order.extraFields &&
+                        Object.entries(order.extraFields).length > 0 && (
+                          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {Object.entries(order.extraFields).map(([key, value]) => (
+                              <div key={key}>
+                                <dt className="font-bold text-[#64748B] dark:text-[#94A3B8] text-[12.5px]">
+                                  {FIELD_LABELS_BN[key] ?? key}
+                                </dt>
+                                <dd className="text-[#09283C] dark:text-white whitespace-pre-wrap">
+                                  {value}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                      {order.note && (
+                        <p className="text-[#475569] dark:text-[#CBD5E1]">
+                          <span className="font-bold">{bn ? "নোট: " : "Note: "}</span>
+                          {order.note}
+                        </p>
+                      )}
+                      <div>
+                        <p className="font-bold text-[#64748B] dark:text-[#94A3B8] text-[12.5px] mb-1.5">
+                          {bn ? "ডকুমেন্ট" : "Documents"}
+                        </p>
+                        {order.documents && order.documents.length > 0 ? (
+                          <ul className="flex flex-col gap-1.5">
+                            {order.documents.map((doc, i) => (
+                              <li
+                                key={`${doc.name}-${i}`}
+                                className="inline-flex items-center gap-2 text-[#09283C] dark:text-white"
+                              >
+                                <FileText className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB] shrink-0" />
+                                <span className="truncate">{doc.name}</span>
+                                <span className="text-[12px] font-bold text-[#64748B] dark:text-[#94A3B8] shrink-0">
+                                  {doc.uploaded
+                                    ? bn
+                                      ? "(সার্ভারে আপলোড হয়েছে)"
+                                      : "(uploaded)"
+                                    : bn
+                                      ? "(WhatsApp-এ পাঠাতে হবে)"
+                                      : "(send on WhatsApp)"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="text-[#64748B] dark:text-[#94A3B8]">
+                            {bn ? "কোনো ডকুমেন্ট দেওয়া হয়নি" : "No documents attached"}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2.5">
+                        <label className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[42px] px-4 rounded-[10px] cursor-pointer">
+                          <FileUp className="w-4 h-4" />
+                          {bn ? "আরো ডকুমেন্ট পাঠান" : "Send more documents"}
+                          <input
+                            type="file"
+                            multiple
+                            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                            className="hidden"
+                            onChange={(e) => {
+                              addMoreDocuments(order, e.target.files);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        <a
+                          href={whatsappLink(
+                            `আসসালামু আলাইকুম, আমার “${order.service}” অর্ডার (রেফারেন্স: ${reference}) সম্পর্কে জানতে চাই।`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[42px] px-4 rounded-[10px]"
+                        >
+                          <MessageCircle className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+                          WhatsApp
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => downloadReceipt(order)}
+                          className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[42px] px-4 rounded-[10px] cursor-pointer"
+                        >
+                          <Download className="w-4 h-4" />
+                          {bn ? "রিসিট কপি (.txt)" : "Receipt copy (.txt)"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
           {bn
-            ? `সংরক্ষিত চাকরি ও আপনার পাঠানো অনুরোধের তালিকা নিচে দেখতে পাবেন। অন্য ডিভাইসে এগুলো দেখা যাবে না। সরাসরি যোগাযোগ: WhatsApp ${PAYMENT_NUMBER}`
-            : `Your saved jobs and submitted requests are listed below. They will not appear on another device. Direct contact: WhatsApp ${PAYMENT_NUMBER}`}
+            ? "স্ট্যাটাস সার্ভার থেকে রেফারেন্স ও আপনার মোবাইল নম্বর মিলিয়ে আনা হয়। রিসিট কপি ব্রাউজারেই তৈরি হয় এবং এতে “ম্যানুয়াল যাচাই বাকি” লেখা থাকে — এটি যাচাইকৃত পেমেন্ট রিসিট নয়।"
+            : "Status is fetched from the server by matching your reference and mobile number. Receipt copies are generated in your browser and marked “manual verification pending”."}
         </p>
       </section>
 
+      {/* My documents */}
+      <section className={cardClass} aria-labelledby="docs-heading">
+        <h2 id="docs-heading" className={headingClass}>
+          <FileUp className="w-5 h-5 text-[#008A78] dark:text-[#20C8AB]" />
+          {bn ? "আমার ডকুমেন্ট" : "My Documents"}
+        </h2>
+        {orderDocs.length === 0 && docs.length === 0 ? (
+          <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
+            {bn
+              ? "এখনো কোনো ডকুমেন্ট নেই। অর্ডারের সাথে ডকুমেন্ট আপলোড করলে সেগুলোর নাম এখানে দেখা যাবে।"
+              : "No documents yet. Files attached to orders will be listed here."}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {orderDocs.map((doc, i) => (
+              <li
+                key={`${doc.order.id}-${doc.name}-${i}`}
+                className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[13.5px] px-3.5 py-2.5 rounded-[10px]"
+              >
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB] shrink-0" />
+                  <span className="truncate font-bold text-[#09283C] dark:text-white">
+                    {doc.name}
+                  </span>
+                </span>
+                <span className="text-[#64748B] dark:text-[#94A3B8]">
+                  {doc.order.service} · {doc.order.reference || doc.order.id} ·{" "}
+                  {doc.uploaded
+                    ? bn
+                      ? "সার্ভারে আপলোড হয়েছে"
+                      : "Uploaded to server"
+                    : bn
+                      ? "WhatsApp-এ পাঠাতে হবে"
+                      : "Send on WhatsApp"}
+                </span>
+              </li>
+            ))}
+            {docs.map((doc) => (
+              <li
+                key={doc.key}
+                className="flex items-center justify-between gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[13.5px] px-3.5 py-2.5 rounded-[10px]"
+              >
+                <span className="truncate text-[#09283C] dark:text-white">
+                  {doc.name}{" "}
+                  <span className="text-[#64748B] dark:text-[#94A3B8]">
+                    ({doc.sizeKb} KB · {bn ? "শুধু নামের তালিকা, আপলোড হয়নি" : "name list only, not uploaded"})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => removeDoc(doc.key)}
+                  aria-label={bn ? `${doc.name} সরান` : `Remove ${doc.name}`}
+                  className="inline-flex items-center gap-1 text-[#DC2626] font-bold cursor-pointer shrink-0 min-h-[36px] px-2"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  {bn ? "সরান" : "Remove"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer">
+            <FileUp className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+            <span>{bn ? "নামের তালিকায় যোগ করুন" : "Add to name list"}</span>
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+              className="hidden"
+              onChange={(e) => {
+                handleDocListAdd(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <p className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8]">
+            {bn
+              ? "আসল ডকুমেন্ট পাঠাতে অর্ডারের সাথে আপলোড করুন — এখানে শুধু নামের তালিকা থাকে।"
+              : "To really send documents, attach them to an order — this list only keeps names."}
+          </p>
+        </div>
+      </section>
+
+      {/* Saved jobs */}
       <section className={cardClass} aria-labelledby="saved-jobs-heading">
-        <h2
-          id="saved-jobs-heading"
-          className="font-bold text-[#09283C] text-[20px] inline-flex items-center gap-2"
-        >
-          <Bookmark className="w-5 h-5 text-[#008A78]" />
+        <h2 id="saved-jobs-heading" className={headingClass}>
+          <Bookmark className="w-5 h-5 text-[#008A78] dark:text-[#20C8AB]" />
           {bn ? "সংরক্ষিত চাকরি" : "Saved Jobs"}
         </h2>
         {savedJobs.length === 0 ? (
-          <p className="text-[#64748B] text-[14px]">
+          <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
             {bn ? "এখনো কোনো চাকরি সংরক্ষণ করা হয়নি। " : "No jobs saved yet. "}
-            <Link href="/jobs" className="font-bold text-[#008A78] underline">
+            <Link href="/jobs" className="font-bold text-[#008A78] dark:text-[#20C8AB] underline">
               {bn ? "চাকরির নমুনা তালিকা দেখুন" : "Browse sample job listings"}
             </Link>
           </p>
@@ -300,21 +785,21 @@ export default function AccountPage() {
               return (
                 <li
                   key={job.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border border-[#E2E8F0] rounded-[12px] px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 border border-[#E2E8F0] dark:border-[#23415C] rounded-[12px] px-4 py-3"
                 >
                   <div>
-                    <p className="font-bold text-[#09283C] text-[15px]">
+                    <p className="font-bold text-[#09283C] dark:text-white text-[15px]">
                       {bn ? job.title : job.titleEn}
-                      <span className="ml-2 bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A] font-bold text-[11px] px-2 py-0.5 rounded-[6px]">
+                      <span className="ml-2 bg-[#FFFBEB] dark:bg-[#451A03] text-[#92400E] dark:text-[#FBBF24] border border-[#FDE68A] dark:border-[#92400E] font-bold text-[11px] px-2 py-0.5 rounded-[6px]">
                         {bn ? "নমুনা" : "Sample"}
                       </span>
                       {expired && (
-                        <span className="ml-2 bg-[#FEF2F2] text-[#DC2626] font-bold text-[11px] px-2 py-0.5 rounded-[6px]">
+                        <span className="ml-2 bg-[#FEF2F2] dark:bg-[#450A0A] text-[#DC2626] dark:text-[#FCA5A5] font-bold text-[11px] px-2 py-0.5 rounded-[6px]">
                           {bn ? "মেয়াদ শেষ — বন্ধ" : "Closed"}
                         </span>
                       )}
                     </p>
-                    <p className="text-[#64748B] text-[13px]">
+                    <p className="text-[#64748B] dark:text-[#94A3B8] text-[13px]">
                       {bn ? job.organization : job.organizationEn} ·{" "}
                       {bn ? job.location : job.locationEn}
                       {deadline
@@ -328,7 +813,7 @@ export default function AccountPage() {
                   <button
                     type="button"
                     onClick={() => toggleSaveJob(job.id)}
-                    className="inline-flex items-center gap-1.5 bg-[#F5F8FA] border border-[#E2E8F0] text-[#DC2626] font-bold text-[13px] min-h-[40px] px-3 rounded-[10px] cursor-pointer hover:bg-[#FEF2F2]"
+                    className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#DC2626] dark:text-[#FCA5A5] font-bold text-[13px] min-h-[40px] px-3 rounded-[10px] cursor-pointer hover:bg-[#FEF2F2] dark:hover:bg-[#450A0A]"
                   >
                     <Trash2 className="w-4 h-4" />
                     {bn ? "সরান" : "Remove"}
@@ -340,116 +825,14 @@ export default function AccountPage() {
         )}
       </section>
 
-      <section className={cardClass} aria-labelledby="history-heading">
-        <h2
-          id="history-heading"
-          className="font-bold text-[#09283C] text-[20px] inline-flex items-center gap-2"
-        >
-          <History className="w-5 h-5 text-[#008A78]" />
-          {bn ? "আমার অনুরোধের ইতিহাস" : "My Request History"}
-        </h2>
-        {requests.length === 0 ? (
-          <p className="text-[#64748B] text-[14px]">
-            {bn
-              ? "এই ব্রাউজার থেকে এখনো কোনো অনুরোধ পাঠানো হয়নি। কোনো সেবায় “আবেদন সহায়তা নিন” থেকে অনুরোধ পাঠালে তার রেফারেন্স এখানে দেখা যাবে।"
-              : "No requests have been sent from this browser yet. Submit one via “Get application help” and its reference will appear here."}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {requests.map((req) => (
-              <li
-                key={req.id}
-                className="flex flex-wrap items-center justify-between gap-3 border border-[#E2E8F0] rounded-[12px] px-4 py-3"
-              >
-                <div>
-                  <p className="font-bold text-[#09283C] text-[15px]">{req.service}</p>
-                  <p className="text-[#64748B] text-[13px]">
-                    {bn ? "রেফারেন্স" : "Reference"}: {req.id}
-                    {req.createdAt
-                      ? ` · ${new Date(req.createdAt).toLocaleString(bn ? "bn-BD" : "en-GB")}`
-                      : ""}
-                    {req.status ? ` · ${req.status}` : ""}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => downloadReceipt(req)}
-                  className="inline-flex items-center gap-1.5 bg-[#F5F8FA] border border-[#E2E8F0] text-[#09283C] font-bold text-[13px] min-h-[40px] px-3 rounded-[10px] cursor-pointer hover:bg-[#E6F5F2]"
-                >
-                  <Download className="w-4 h-4" />
-                  {bn ? "রিসিট কপি (.txt)" : "Receipt copy (.txt)"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="text-[12px] text-[#64748B]">
-          {bn
-            ? "রিসিট কপি আপনার ব্রাউজারেই তৈরি হয় এবং এতে “ম্যানুয়াল যাচাই বাকি” লেখা থাকে — এটি যাচাইকৃত পেমেন্ট রিসিট নয়।"
-            : "Receipt copies are generated in your browser and marked “manual verification pending” — they are not verified payment receipts."}
-        </p>
-      </section>
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <section className={cardClass} aria-labelledby="docs-heading">
-          <h2
-            id="docs-heading"
-            className="font-bold text-[#09283C] text-[18px] inline-flex items-center gap-2"
-          >
-            <FileUp className="w-5 h-5 text-[#008A78]" />
-            {bn ? "ডকুমেন্ট তালিকা (শুধু এই ব্রাউজারে)" : "Document List (this browser only)"}
-          </h2>
-          <p className="text-[#64748B] text-[13px]">
-            {bn
-              ? "PDF/JPG/PNG, সর্বোচ্চ ৫ MB। ফাইল কোথাও আপলোড হয় না — শুধু নামের তালিকা এই ব্রাউজারে থাকে। আসল ফাইল পাঠাতে WhatsApp ব্যবহার করুন।"
-              : "PDF/JPG/PNG, up to 5 MB. Files are not uploaded anywhere — only the name list stays in this browser. Send the actual file via WhatsApp."}
-          </p>
-          <label className="inline-flex items-center gap-2 bg-[#F5F8FA] border border-[#E2E8F0] hover:bg-[#E6F5F2] text-[#09283C] font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer self-start">
-            <FileUp className="w-4 h-4 text-[#008A78]" />
-            <span>{bn ? "ফাইল বাছাই করুন" : "Choose file"}</span>
-            <input
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-              className="hidden"
-              onChange={(e) => {
-                handleUpload(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          {docs.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {docs.map((doc) => (
-                <li
-                  key={doc.key}
-                  className="flex items-center justify-between gap-2 bg-[#F5F8FA] border border-[#E2E8F0] text-[13px] px-3 py-2 rounded-[8px]"
-                >
-                  <span className="truncate">
-                    {doc.name} <span className="text-[#64748B]">({doc.sizeKb} KB)</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeDoc(doc.key)}
-                    aria-label={bn ? `${doc.name} সরান` : `Remove ${doc.name}`}
-                    className="text-[#DC2626] font-bold cursor-pointer shrink-0"
-                  >
-                    {bn ? "সরান" : "Remove"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
+        {/* Payment claim */}
         <section className={cardClass} aria-labelledby="payment-heading">
-          <h2
-            id="payment-heading"
-            className="font-bold text-[#09283C] text-[18px] inline-flex items-center gap-2"
-          >
-            <CreditCard className="w-5 h-5 text-[#008A78]" />
+          <h2 id="payment-heading" className="font-bold text-[#09283C] dark:text-white text-[18px] inline-flex items-center gap-2">
+            <CreditCard className="w-5 h-5 text-[#008A78] dark:text-[#20C8AB]" />
             {bn ? "পেমেন্ট দাবি (ম্যানুয়াল যাচাই)" : "Payment Claim (manual verification)"}
           </h2>
-          <p className="text-[#64748B] text-[13px]">
+          <p className="text-[#64748B] dark:text-[#CBD5E1] text-[13px]">
             {bn
               ? `bKash/Nagad নম্বর: ${PAYMENT_NUMBER}। পেমেন্ট করে থাকলে TrxID জমা দিন — আমরা ম্যানুয়ালি যাচাই করব। জমা দেওয়া মানেই পেমেন্ট যাচাই হয়ে গেছে, এমন নয়।`
               : `bKash/Nagad number: ${PAYMENT_NUMBER}. If you have paid, submit the TrxID — we verify it manually. Submitting does not mean the payment is verified.`}
@@ -458,17 +841,17 @@ export default function AccountPage() {
             <div className="flex flex-col gap-3">
               <p
                 role="status"
-                className="bg-[#F0FDF4] border border-[#BBF7D0] text-[#166534] text-[14px] font-medium px-3 py-2.5 rounded-[10px]"
+                className="bg-[#F0FDF4] dark:bg-[#052E16] border border-[#BBF7D0] dark:border-[#166534] text-[#166534] dark:text-[#86EFAC] text-[14px] font-medium px-3 py-2.5 rounded-[10px]"
               >
                 {bn
-                  ? `দাবি জমা হয়েছে (রেফারেন্স: ${claimDone.id}) — ম্যানুয়াল যাচাই বাকি আছে।`
-                  : `Claim submitted (reference: ${claimDone.id}) — manual verification is pending.`}
+                  ? `দাবি জমা হয়েছে (রেফারেন্স: ${claimDone.reference || claimDone.id}) — ম্যানুয়াল যাচাই বাকি আছে।`
+                  : `Claim submitted (reference: ${claimDone.reference || claimDone.id}) — manual verification is pending.`}
               </p>
               <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => downloadReceipt(claimDone)}
-                  className="inline-flex items-center gap-1.5 bg-[#F5F8FA] border border-[#E2E8F0] text-[#09283C] font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer hover:bg-[#E6F5F2]"
+                  className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50]"
                 >
                   <Download className="w-4 h-4" />
                   {bn ? "রিসিট কপি ডাউনলোড (.txt)" : "Download receipt copy (.txt)"}
@@ -476,7 +859,7 @@ export default function AccountPage() {
                 <button
                   type="button"
                   onClick={() => setClaimDone(null)}
-                  className="bg-white border border-[#E2E8F0] text-[#09283C] font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+                  className="bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
                 >
                   {bn ? "আরেকটি দাবি" : "Another claim"}
                 </button>
@@ -543,7 +926,7 @@ export default function AccountPage() {
               </div>
               <div>
                 <label htmlFor="claim-related" className={labelClass}>
-                  {bn ? "সংশ্লিষ্ট অনুরোধের রেফারেন্স (ঐচ্ছিক)" : "Related request reference (optional)"}
+                  {bn ? "সংশ্লিষ্ট অর্ডারের রেফারেন্স (ঐচ্ছিক)" : "Related order reference (optional)"}
                 </label>
                 <input
                   id="claim-related"
@@ -555,7 +938,7 @@ export default function AccountPage() {
               {claimError && (
                 <p
                   role="alert"
-                  className="bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-[13px] font-medium px-3 py-2.5 rounded-[10px]"
+                  className="bg-[#FEF2F2] dark:bg-[#450A0A] border border-[#FECACA] dark:border-[#991B1B] text-[#991B1B] dark:text-[#FCA5A5] text-[13px] font-medium px-3 py-2.5 rounded-[10px]"
                 >
                   {claimError}
                 </p>
@@ -575,6 +958,54 @@ export default function AccountPage() {
               </button>
             </form>
           )}
+        </section>
+
+        {/* Support */}
+        <section className={cardClass} aria-labelledby="support-heading">
+          <h2 id="support-heading" className="font-bold text-[#09283C] dark:text-white text-[18px] inline-flex items-center gap-2">
+            <Headphones className="w-5 h-5 text-[#008A78] dark:text-[#20C8AB]" />
+            {bn ? "সাহায্য লাগবে?" : "Need help?"}
+          </h2>
+          <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
+            {bn
+              ? "অর্ডার, ডকুমেন্ট বা পেমেন্ট নিয়ে যেকোনো প্রশ্নে সরাসরি যোগাযোগ করুন। অর্ডার রেফারেন্সটি জানালে দ্রুত সাহায্য করা যাবে।"
+              : "Contact us directly about orders, documents or payments. Sharing your order reference helps us respond faster."}
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <a
+              href={whatsappLink(
+                bn
+                  ? "আসসালামু আলাইকুম, Digital Help 360-এর সেবা সম্পর্কে জানতে চাই।"
+                  : "Hello, I want to know about Digital Help 360 services."
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[46px] px-5 rounded-[10px]"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp: {PAYMENT_NUMBER}
+            </a>
+            <a
+              href={`tel:+88${PAYMENT_NUMBER}`}
+              className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[14px] min-h-[46px] px-5 rounded-[10px]"
+            >
+              <Phone className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+              {bn ? "কল করুন" : "Call"}: {PAYMENT_NUMBER}
+            </a>
+            <Link
+              href="/support"
+              className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[14px] min-h-[46px] px-5 rounded-[10px]"
+            >
+              {bn ? "সাপোর্ট পেজ" : "Support page"}
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+          <p className="inline-flex items-start gap-2 bg-[#EFF6FF] dark:bg-[#172554] border border-[#BFDBFE] dark:border-[#1E40AF] text-[#1E40AF] dark:text-[#93C5FD] text-[13px] font-medium px-3 py-2.5 rounded-[10px]">
+            <Info className="w-4 h-4 shrink-0 mt-0.5" />
+            {bn
+              ? "কোনো পোর্টালের পাসওয়ার্ড বা OTP কখনো কাউকে দেবেন না — আমরাও কখনো চাইব না।"
+              : "Never share any portal password or OTP with anyone — we will never ask for it."}
+          </p>
         </section>
       </div>
     </div>
