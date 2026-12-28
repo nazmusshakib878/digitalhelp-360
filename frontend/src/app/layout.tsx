@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import { Anek_Bangla, Inter, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/context/AppContext";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SiteFooter } from "@/components/SiteFooter";
-import { GlobalModals } from "@/components/GlobalModals";
-import { WhatsAppFloat } from "@/components/WhatsAppFloat";
+import { SiteChrome } from "@/components/SiteChrome";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -61,11 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full w-full max-w-full flex flex-col overflow-x-hidden bg-[#F5F8FA] dark:bg-[#0B1924] text-[#10283D] dark:text-[#F1F5F9] font-[var(--font-noto-sans-bengali),var(--font-inter),sans-serif] pb-16 md:pb-0 transition-colors">
         <AppProvider>
-          <SiteHeader />
-          <main className="flex-1 w-full">{children}</main>
-          <SiteFooter />
-          <GlobalModals />
-          <WhatsAppFloat />
+          <SiteChrome>{children}</SiteChrome>
         </AppProvider>
       </body>
     </html>
