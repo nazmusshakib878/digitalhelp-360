@@ -1,14 +1,32 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { readDb, writeDb, ServiceRequest } from "@/lib/store";
+import {
+  createRequest,
+  listRequests,
+  storageMode,
+  ServiceRequest,
+} from "@/lib/store";
 import { requireAdmin } from "@/lib/admin-auth";
 import { normalizeBdPhone } from "@/lib/phone";
 
 export async function GET(req: Request) {
   const denied = requireAdmin(req);
   if (denied) return denied;
-  const db = readDb();
-  return NextResponse.json({ requests: db.requests });
+  try {
+    const requests = await listRequests();
+    // `storage` lets the admin panel warn when no durable backend is
+    // configured ("unavailable": list is empty and bookings get a 500).
+    return NextResponse.json(
+      { requests, storage: storageMode() },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    console.error("Failed to list service requests:", err);
+    return NextResponse.json(
+      { error: "অনুরোধের তালিকা লোড করা যায়নি।" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: Request) {
@@ -50,14 +68,14 @@ export async function POST(req: Request) {
     createdAt: new Date().toISOString(),
   };
   try {
-    const db = readDb();
-    db.requests.unshift(newRequest);
-    writeDb(db);
-  } catch {
+    const saved = await createRequest(newRequest);
+    return NextResponse.json({ request: saved }, { status: 201 });
+  } catch (err) {
+    // Includes "no durable storage in production" — never fake success.
+    console.error("Failed to save service request:", err);
     return NextResponse.json(
       { error: "অনুরোধ সংরক্ষণ করা যায়নি। অনুগ্রহ করে WhatsApp-এ যোগাযোগ করুন।" },
       { status: 500 }
     );
   }
-  return NextResponse.json({ request: newRequest }, { status: 201 });
 }

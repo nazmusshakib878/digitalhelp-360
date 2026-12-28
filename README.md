@@ -1,0 +1,97 @@
+# Digital Help 360
+
+Online application-help service (jobs, bank jobs, admissions, scholarships
+and related government/online services) for customers in Bangladesh.
+Customers submit a service request from the website; staff manage the
+requests from a token-protected admin panel.
+
+## Repository layout
+
+| Folder      | What it is                                                        |
+| ----------- | ----------------------------------------------------------------- |
+| `frontend/` | Next.js website + API routes. **This is what gets deployed.**     |
+| `backend/`  | Optional Laravel API. Not required for the website to run.        |
+
+## Deploy (Vercel)
+
+1. Import this repository into Vercel.
+2. Set **Root Directory = `frontend`** (the Next.js app does not live at
+   the repo root).
+3. Set the environment variables below, then deploy.
+
+### Environment variables
+
+Set these in Vercel → Project → Settings → Environment Variables.
+Names/placeholders are documented in `frontend/.env.example`; never
+commit real values.
+
+| Variable                        | Required? | Purpose                                                                 |
+| ------------------------------- | --------- | ----------------------------------------------------------------------- |
+| `ADMIN_API_TOKEN`               | **Yes**   | Long random secret that unlocks `/admin` and the protected APIs. Without it, admin APIs return 503 (locked). |
+| `SUPABASE_URL`                  | For production data | Supabase project URL for server-side storage. May be omitted if `NEXT_PUBLIC_SUPABASE_URL` is set. |
+| `SUPABASE_SERVICE_ROLE_KEY`     | For production data | **Secret** service-role key. Server only — never expose it as a `NEXT_PUBLIC_*` variable. |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Optional  | Public Supabase URL (browser auth/client features).                     |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional  | Public anon key; row-level security restricts what it can access.       |
+| `GEMINI_API_KEY`                | Optional  | Enables the AI assistant (`/api/ai`). Without it the assistant is unavailable. |
+| `GEMINI_MODEL`                  | Optional  | Overrides the Gemini model used by `/api/ai`.                            |
+
+### Storage behaviour (important)
+
+Service requests and the homepage trending banner are stored by
+`frontend/src/lib/store.ts`:
+
+- **Supabase configured** (`SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_URL` +
+  `SUPABASE_SERVICE_ROLE_KEY`): requests go to the `service_requests`
+  table and the banner to `site_settings`. This is the production setup.
+- **Local development without Supabase:** a JSON file at
+  `frontend/data/db.json` (git-ignored; contains customer names/phones —
+  never commit it).
+- **Vercel production without Supabase:** the filesystem is ephemeral, so
+  booking submissions are rejected with an honest 500 error (and the
+  admin panel shows a warning) instead of pretending to save data that
+  would be lost. Set the Supabase variables to accept bookings.
+
+### Activating Supabase
+
+1. Create a project at supabase.com.
+2. Dashboard → SQL Editor → paste the whole of
+   `frontend/supabase/schema.sql` → Run. The script is re-runnable
+   (safe to run again after edits; it does not delete data). It creates
+   all tables, row-level-security policies, the profile-creation
+   trigger, and the private `customer-documents` storage bucket.
+3. Dashboard → Settings → API: copy the project URL and the
+   `service_role` key into Vercel as `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` (and, if using browser auth, the URL +
+   `anon` key as the `NEXT_PUBLIC_*` pair).
+4. Redeploy. Submit a test booking and confirm it appears in `/admin`
+   and in the Supabase `service_requests` table.
+
+## Local development
+
+```bash
+cd frontend
+cp .env.example .env.local   # fill in at least ADMIN_API_TOKEN
+npm install
+npm run dev                  # http://localhost:3000
+npm test                     # unit tests (node:test, no extra deps)
+npm run lint
+npm run build
+```
+
+## Optional Laravel backend
+
+`backend/` is a Laravel app that is **not** needed for the website; the
+Next.js API routes handle requests, the trending banner, and the AI
+assistant. Only set it up if you specifically want the Laravel API. If
+you do, copy `backend/.env.example` values into `backend/.env` — its
+`ADMIN_API_TOKEN` must match the frontend's — and see `backend/README.md`.
+
+## Security notes
+
+- Never store customer portal passwords or OTPs anywhere.
+- `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_API_TOKEN`, and `GEMINI_API_KEY`
+  are server-only secrets. Only `NEXT_PUBLIC_*` variables reach the
+  browser.
+- `service_requests` and `site_settings` have RLS enabled with no
+  public policies: only the server (service role) can access them, so
+  customer names/phone numbers are never publicly readable.

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from "react";
 
 type Lang = "bn" | "en";
 type Theme = "light" | "dark";
@@ -40,6 +40,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (savedLang === "en" || savedLang === "bn") {
       setLang(savedLang);
       document.documentElement.lang = savedLang;
+    } else {
+      // No saved preference: default is Bengali, matching <html lang="bn">.
+      document.documentElement.lang = "bn";
     }
     try {
       const savedJobs = JSON.parse(localStorage.getItem("dh360-saved-jobs") || "[]");
@@ -64,10 +67,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
+
+  const showToast = useCallback((msg: string) => {
+    // Cancel any pending dismissal so a newer toast is not cleared early
+    // by the previous toast's timer.
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(msg);
-    setTimeout(() => setToast(null), 3200);
-  };
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
 
   const toggleLang = () =>
     setLang((prev) => {

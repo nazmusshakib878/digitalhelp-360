@@ -24,9 +24,32 @@ const notoSansBengali = Noto_Sans_Bengali({
 });
 
 export const metadata: Metadata = {
-  title: "Digital Help 360 — আপনার বিশ্বস্ত ডিজিটাল সেবা সহযোগী",
+  metadataBase: new URL("https://digitalhelp-360.vercel.app"),
+  title: {
+    default: "Digital Help 360 — আপনার বিশ্বস্ত ডিজিটাল সেবা সহযোগী",
+    template: "%s | Digital Help 360",
+  },
   description:
     "চাকরি, ব্যাংক জব, ভর্তি আবেদন, প্রফেশনাল সিভি, একাডেমিক ও ডিজিটাল সেবায় বিশ্বস্ত সহায়তা।",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "Digital Help 360",
+    locale: "bn_BD",
+    url: "/",
+    title: "Digital Help 360 — আপনার বিশ্বস্ত ডিজিটাল সেবা সহযোগী",
+    description:
+      "চাকরি, ব্যাংক জব, ভর্তি আবেদন, প্রফেশনাল সিভি, একাডেমিক ও ডিজিটাল সেবায় বিশ্বস্ত সহায়তা।",
+    images: [{ url: "/assets/admission-banner.jpg", alt: "Digital Help 360" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Digital Help 360 — আপনার বিশ্বস্ত ডিজিটাল সেবা সহযোগী",
+    description:
+      "চাকরি, ব্যাংক জব, ভর্তি আবেদন, প্রফেশনাল সিভি, একাডেমিক ও ডিজিটাল সেবায় বিশ্বস্ত সহায়তা।",
+    images: ["/assets/admission-banner.jpg"],
+  },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -16,6 +16,22 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { SERVICES } from "@/data/services";
+import { REQUEST_STATUS_OPTIONS } from "@/lib/status";
+
+/**
+ * Escape one CSV cell (RFC 4180 quoting) and neutralise spreadsheet
+ * formula injection: a cell starting with =, +, -, @ (optionally after
+ * whitespace) is prefixed with a single quote so Excel/Sheets show it as
+ * text instead of executing it. Customer name/service/note are
+ * user-supplied, so this matters.
+ */
+function csvCell(value: string): string {
+  let cell = value;
+  if (/^[\s]*[=+\-@]/.test(cell) || /^[\t\r]/.test(cell)) {
+    cell = `'${cell}`;
+  }
+  return `"${cell.replace(/"/g, '""')}"`;
+}
 
 type AdminTab =
   | "dashboard"
@@ -38,6 +54,8 @@ export default function AdminPanelPage() {
     { id: string; customer: string; phone: string; service: string; status: string; staff: string; fee: number }[]
   >([]);
 
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
+
   const [payments, setPayments] = useState<
     { id: string; customer: string; method: string; trxId: string; amount: number; status: string }[]
   >([]);
@@ -51,6 +69,10 @@ export default function AdminPanelPage() {
       throw new Error(data?.error || "Unauthorized");
     }
     const data = await res.json();
+    // Server reports "unavailable" when production has no durable
+    // storage (Supabase not configured): the list is empty and new
+    // bookings are rejected with a 500 instead of being saved.
+    setStorageUnavailable(data.storage === "unavailable");
     setApplications(
       (data.requests || []).map((r: { id: string; name: string; phone: string; service: string; status: string }) => ({
         id: r.id,
@@ -89,7 +111,9 @@ export default function AdminPanelPage() {
       ["ID", "Customer", "Phone", "Service", "Status", "Fee"],
       ...applications.map((a) => [a.id, a.customer, a.phone, a.service, a.status, String(a.fee)]),
     ];
-    const csv = rows.map((r) => r.join(",")).join("\n");
+    // BOM so Excel renders Bangla text correctly; CRLF per RFC 4180.
+    const csv =
+      "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -188,6 +212,14 @@ export default function AdminPanelPage() {
         </button>
       </div>
 
+      {storageUnavailable && (
+        <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] rounded-[12px] p-4 text-[14px] font-bold">
+          সতর্কতা: সার্ভারে স্থায়ী স্টোরেজ (Supabase) সেট করা নেই — নতুন
+          বুকিং সংরক্ষণ হচ্ছে না (500 error) এবং এই তালিকা খালি দেখাবে।
+          Vercel-এ SUPABASE_URL ও SUPABASE_SERVICE_ROLE_KEY সেট করুন।
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
         {tabs.map((t) => {
@@ -273,9 +305,11 @@ export default function AdminPanelPage() {
                       }}
                       className="border border-[#E2E8F0] rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold bg-[#F5F8FA]"
                     >
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="completed">Completed</option>
+                      {REQUEST_STATUS_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
                     </select>
                   </td>
                 </tr>
