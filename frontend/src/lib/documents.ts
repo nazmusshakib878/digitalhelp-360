@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
-import { put } from "@vercel/blob";
+import { head, put } from "@vercel/blob";
 import { blobConfigured, supabaseConfig } from "@/lib/store";
-import type { DocumentMeta } from "@/lib/order";
+import type { DocumentMeta, DocumentRef } from "@/lib/order";
 
 /**
  * Server-side customer document storage (Supabase Storage, private bucket).
@@ -145,4 +145,30 @@ export async function signedDocumentUrl(
   } catch {
     return null;
   }
+}
+
+/**
+ * Verify direct-to-Blob uploads really exist in the private store with
+ * the declared size, then turn refs into document metadata. Throws when
+ * any blob is missing or mismatched — never fakes an upload.
+ */
+export async function verifyDocumentRefs(
+  refs: DocumentRef[]
+): Promise<DocumentMeta[]> {
+  if (!blobConfigured()) throw new Error("Document storage is not configured");
+  const metas: DocumentMeta[] = [];
+  for (const ref of refs) {
+    const blob = await head(ref.pathname);
+    if (!blob || blob.size !== ref.size) {
+      throw new Error(`Uploaded document missing or size mismatch: ${ref.name}`);
+    }
+    metas.push({
+      name: ref.name,
+      size: ref.size,
+      type: blob.contentType || ref.type,
+      uploaded: true,
+      storagePath: ref.pathname,
+    });
+  }
+  return metas;
 }

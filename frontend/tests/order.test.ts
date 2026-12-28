@@ -7,6 +7,8 @@ import {
   fieldsForService,
   HIGHLIGHT_SERVICE_IDS,
   makeOrderReference,
+  isValidUploadPathname,
+  validateDocumentRefs,
   validateFiles,
   validateOrderPayload,
 } from "../src/lib/order.ts";
@@ -116,11 +118,44 @@ test("validateFiles enforces type, per-file, count and total limits", () => {
   assert.equal(validateFiles([]), null);
   assert.equal(validateFiles([pdf, jpg]), null);
   assert.ok(validateFiles([{ name: "evil.exe", size: 10, type: "application/octet-stream" }]));
-  assert.ok(validateFiles([{ name: "big.pdf", size: 6 * 1024 * 1024, type: "application/pdf" }]));
-  assert.ok(validateFiles(Array.from({ length: 9 }, () => pdf)));
-  const fourMb = { name: "a.pdf", size: 4 * 1024 * 1024, type: "application/pdf" };
-  assert.ok(validateFiles([fourMb, fourMb, fourMb, fourMb])); // 16 MB total
+  assert.ok(validateFiles([{ name: "script.js", size: 10, type: "text/javascript" }]));
+  // New large limits: 25 MB/file, 20 files, 100 MB total, more types.
+  assert.equal(validateFiles([{ name: "big.pdf", size: 24 * 1024 * 1024, type: "application/pdf" }]), null);
+  assert.ok(validateFiles([{ name: "big.pdf", size: 26 * 1024 * 1024, type: "application/pdf" }]));
+  assert.equal(validateFiles([
+    { name: "cv.docx", size: 1024, type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+    { name: "photo.webp", size: 1024, type: "image/webp" },
+    { name: "sheet.xlsx", size: 1024, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+    { name: "note.txt", size: 1024, type: "text/plain" },
+    { name: "old.doc", size: 1024, type: "application/msword" },
+  ]), null);
+  assert.ok(validateFiles(Array.from({ length: 21 }, () => pdf)));
+  const tenMb = { name: "a.pdf", size: 10 * 1024 * 1024, type: "application/pdf" };
+  assert.equal(validateFiles(Array.from({ length: 10 }, () => tenMb)), null); // 100 MB
+  assert.ok(validateFiles(Array.from({ length: 11 }, () => tenMb))); // 110 MB total
   assert.ok(validateFiles([{ name: "empty.pdf", size: 0, type: "application/pdf" }]));
+});
+
+test("upload pathname + document refs are restricted", () => {
+  const good = "documents/tmp-123e4567-e89b-12d3-a456-426614174000/abc-cv.pdf";
+  assert.equal(isValidUploadPathname(good), true);
+  assert.equal(isValidUploadPathname("orders/req-1.json"), false);
+  assert.equal(isValidUploadPathname("documents/tmp-123e4567-e89b-12d3-a456-426614174000/evil.exe"), false);
+  assert.equal(isValidUploadPathname("../documents/tmp-123e4567-e89b-12d3-a456-426614174000/cv.pdf"), false);
+  assert.equal(validateDocumentRefs(undefined).ok, true);
+  assert.equal(validateDocumentRefs([{ name: "cv.pdf", size: 2048, pathname: good }]).ok, true);
+  assert.equal(validateDocumentRefs([{ name: "cv.pdf", size: 2048, pathname: "orders/x.json" }]).ok, false);
+  assert.equal(validateDocumentRefs("nope").ok, false);
+});
+
+test("order with only name, mobile and service succeeds (info optional)", () => {
+  for (const serviceId of ["linkedin-profile", "bdjobs-account", "cv-resume", "nu-admission"]) {
+    const result = validateOrderPayload(
+      { name: "Test User", phone: "01926801880", serviceId, extraFields: {} },
+      KNOWN
+    );
+    assert.equal(result.ok, true, serviceId);
+  }
 });
 
 test("makeOrderReference and confirm message carry the reference", () => {
@@ -192,4 +227,22 @@ test("customer WhatsApp confirm goes to the customer, never the owner", () => {
   assert.equal(customerWhatsAppLink({}, msg), null);
   const link = customerWhatsAppLink({ phone: "01712345678" }, msg);
   assert.ok(link && !link.includes("8801926801880"));
+});
+
+test("password-like fields are never accepted or stored", () => {
+  const result = validateOrderPayload(
+    {
+      name: "Test User",
+      phone: "01926801880",
+      serviceId: "linkedin-profile",
+      password: "secret123",
+      extraFields: { profileUrl: "linkedin.com/in/test", password: "secret123", linkedinPassword: "x" },
+    },
+    KNOWN
+  );
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.deepEqual(Object.keys(result.value.extraFields), ["profileUrl"]);
+    assert.ok(!JSON.stringify(result.value).includes("secret123"));
+  }
 });

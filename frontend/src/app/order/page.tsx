@@ -18,8 +18,11 @@ import {
 import { useApp } from "@/context/AppContext";
 import { SERVICES } from "@/data/services";
 import { normalizeBdPhone } from "@/lib/phone";
+import { upload } from "@vercel/blob/client";
 import {
+  ACCEPT_FILE_TYPES,
   fieldsForService,
+  fileContentType,
   HIGHLIGHT_SERVICE_IDS,
   isHighlightService,
   MAX_FILES,
@@ -83,6 +86,8 @@ function OrderForm() {
 
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [files, setFiles] = useState<File[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<Record<number, number>>({});
+  const [dragOver, setDragOver] = useState(false);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -229,10 +234,45 @@ function OrderForm() {
         deadline: draft.deadline.trim(),
         extraFields: draft.extra,
       };
-      const form = new FormData();
-      form.append("payload", JSON.stringify(payload));
-      for (const file of files) form.append("documents", file);
-      const res = await fetch("/api/requests", { method: "POST", body: form });
+      // Files upload browser -> private Blob directly (25 MB/file,
+      // 100 MB total), bypassing the serverless body limit. Order then
+      // submits JSON referencing the uploaded pathnames.
+      const documentRefs: { name: string; size: number; type: string; pathname: string }[] = [];
+      if (files.length > 0) {
+        const uploadId = crypto.randomUUID();
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "document";
+          const type = fileContentType(file.name) || file.type || "application/octet-stream";
+          try {
+            const blob = await upload(
+              `documents/tmp-${uploadId}/${crypto.randomUUID()}-${safeName}`,
+              file,
+              {
+                access: "private",
+                handleUploadUrl: "/api/orders/upload-token",
+                contentType: type,
+                multipart: file.size > 8 * 1024 * 1024,
+                clientPayload: JSON.stringify({ name: file.name, size: file.size }),
+                onUploadProgress: ({ percentage }) =>
+                  setUploadProgress((prev) => ({ ...prev, [i]: Math.round(percentage) })),
+              }
+            );
+            documentRefs.push({ name: file.name, size: file.size, type, pathname: blob.pathname });
+          } catch {
+            throw new Error(
+              bn
+                ? `“${file.name}” আপলোড করা যায়নি — ইন্টারনেট চেক করে আবার চেষ্টা করুন, অথবা WhatsApp-এ পাঠান`
+                : `Could not upload “${file.name}” — check connection and retry, or send via WhatsApp`
+            );
+          }
+        }
+      }
+      const res = await fetch("/api/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, documentRefs }),
+      });
       const data = await res.json().catch(() => null);
       // 4xx = validation problem the customer must fix. 5xx / network =
       // fall through to the WhatsApp handoff below so the order is
@@ -624,14 +664,31 @@ function OrderForm() {
             </p>
           )}
           {needsPasswordWarning && (
-            <p
-              role="note"
-              className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] text-[14px] font-bold px-4 py-3 rounded-[10px]"
-            >
-              {bn
-                ? "পাসওয়ার্ড দেবেন না — পাসওয়ার্ড কাউকে দেওয়া উচিত নয়। প্রয়োজনে আপনি নিজে লগইন করে দেবেন, আমরা গাইড করব।"
-                : "Never share your password. If needed, you log in yourself and we guide you."}
-            </p>
+            <div className="bg-[#E6F5F2] dark:bg-[#0D3B36] border border-[#99E5D6] dark:border-[#14532D] rounded-[10px] px-4 py-3 flex flex-col gap-2">
+              <p role="note" className="text-[#065F46] dark:text-[#6EE7B7] text-[14px] font-bold inline-flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {bn
+                    ? "আপনার সব personal details গোপন থাকবে — শুধু এই কাজের জন্যই ব্যবহার হবে। Username/email/profile link দিলেই হবে, password form-e দিতে হবে না। Login লাগলে WhatsApp-এ কথা হবে, কাজ শেষে password change করে নিবেন।"
+                    : "All your personal details stay private — used only for this work. Username/email/profile link is enough; no password in this form. If login is needed we will talk on WhatsApp, and you change your password after the work."}
+                </span>
+              </p>
+              <a
+                href={whatsappLink(
+                  bn
+                    ? `আসসালামু আলাইকুম, Digital Help 360 — “${service ? service.titleBn : ""}” অর্ডার করতে সাহায্য লাগবে।`
+                    : `Hello Digital Help 360 — I need help ordering “${service ? service.titleEn : ""}”.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1EBE5B] text-white font-bold text-[14px] min-h-[46px] px-4 rounded-[10px] transition-colors"
+              >
+                <MessageCircle className="w-5 h-5" />
+                {bn
+                  ? "ভয় পেলে / সাহায্য লাগলে WhatsApp-এ message দিন"
+                  : "Worried or need help? Message us on WhatsApp"}
+              </a>
+            </div>
           )}
         </section>
 
@@ -702,7 +759,7 @@ function OrderForm() {
           {extraDefs.map((def) => (
             <div key={def.key}>
               <label htmlFor={`order-${def.key}`} className={labelClass}>
-                {bn ? def.labelBn : def.labelEn}
+                {bn ? `${def.labelBn} (ঐচ্ছিক)` : `${def.labelEn} (optional)`}
               </label>
               {def.multiline ? (
                 <textarea
@@ -772,13 +829,20 @@ function OrderForm() {
           </h2>
           <p className="text-[14px] text-[#475569] dark:text-[#CBD5E1]">
             {bn
-              ? `ছবি, সনদ, মার্কশিট, পুরোনো সিভি — যা যা লাগবে সব একসাথে দিন। PDF/JPG/PNG, প্রতি ফাইল সর্বোচ্চ ৫ MB, সর্বোচ্চ ${MAX_FILES}টি ফাইল (মোট ১৫ MB)। সংবেদনশীল ডকুমেন্ট শুধু প্রয়োজন হলেই দিন।`
-              : `Attach everything needed together. PDF/JPG/PNG, up to 5 MB per file, max ${MAX_FILES} files (15 MB total). Only share sensitive documents when required.`}
+              ? `ছবি, সনদ, মার্কশিট, পুরোনো সিভি — যা যা লাগবে সব একসাথে দিন। PDF, JPG, PNG, WEBP, DOC, DOCX, XLS, XLSX, TXT — প্রতি ফাইল সর্বোচ্চ 25 MB, সর্বোচ্চ ${MAX_FILES}টি ফাইল (মোট 100 MB)। সংবেদনশীল ডকুমেন্ট শুধু প্রয়োজন হলেই দিন।`
+              : `Attach everything needed together. PDF, JPG, PNG, WEBP, DOC, DOCX, XLS, XLSX, TXT — up to 25 MB per file, max ${MAX_FILES} files (100 MB total). Only share sensitive documents when required.`}
           </p>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-[#008A78] dark:border-[#20C8AB] bg-[#E6F5F2]/50 dark:bg-[#0D3B36]/40 hover:bg-[#E6F5F2] dark:hover:bg-[#0D3B36] rounded-[14px] px-4 py-7 flex flex-col items-center gap-2 cursor-pointer transition-colors"
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              addFiles(e.dataTransfer.files);
+            }}
+            className={`border-2 border-dashed ${dragOver ? "border-[#20C8AB] bg-[#E6F5F2] dark:bg-[#0D3B36]" : "border-[#008A78] dark:border-[#20C8AB] bg-[#E6F5F2]/50 dark:bg-[#0D3B36]/40"} hover:bg-[#E6F5F2] dark:hover:bg-[#0D3B36] rounded-[14px] px-4 py-7 flex flex-col items-center gap-2 cursor-pointer transition-colors`}
           >
             <CloudUpload className="w-9 h-9 text-[#008A78] dark:text-[#20C8AB]" />
             <span className="font-bold text-[#09283C] dark:text-white text-[15px]">
@@ -786,15 +850,15 @@ function OrderForm() {
             </span>
             <span className="text-[13px] text-[#64748B] dark:text-[#CBD5E1]">
               {bn
-                ? "একসাথে একাধিক ফাইল বাছাই করা যাবে"
-                : "You can select multiple files at once"}
+                ? "একসাথে একাধিক ফাইল বাছাই করুন, অথবা এখানে টেনে ছাড়ুন (drag & drop)"
+                : "Select multiple files at once, or drag & drop here"}
             </span>
           </button>
           <input
             ref={fileInputRef}
             type="file"
             multiple
-            accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+            accept={ACCEPT_FILE_TYPES}
             className="hidden"
             aria-label={bn ? "ডকুমেন্ট ফাইল বাছাই করুন" : "Choose document files"}
             onChange={(e) => {
@@ -830,7 +894,17 @@ function OrderForm() {
                       </span>
                       <span className="block text-[12px] text-[#64748B] dark:text-[#94A3B8]">
                         {formatSize(file.size)}
+                        {uploadProgress[index] !== undefined &&
+                          ` — ${bn ? "আপলোড হচ্ছে" : "Uploading"} ${uploadProgress[index]}%`}
                       </span>
+                      {uploadProgress[index] !== undefined && uploadProgress[index] < 100 && (
+                        <span className="block h-1.5 mt-1 rounded bg-[#E2E8F0] dark:bg-[#23415C] overflow-hidden">
+                          <span
+                            className="block h-full bg-[#008A78] transition-all"
+                            style={{ width: `${uploadProgress[index]}%` }}
+                          />
+                        </span>
+                      )}
                     </span>
                     <button
                       type="button"
@@ -845,6 +919,13 @@ function OrderForm() {
                 );
               })}
             </ul>
+          )}
+          {files.length > 0 && (
+            <p className="text-[13px] font-bold text-[#475569] dark:text-[#CBD5E1]">
+              {bn
+                ? `মোট ${files.length}টি ফাইল — ${formatSize(files.reduce((a, f) => a + f.size, 0))} / 100 MB`
+                : `${files.length} files — ${formatSize(files.reduce((a, f) => a + f.size, 0))} / 100 MB total`}
+            </p>
           )}
           {files.length > 0 && (
             <p role="note" className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] text-[13.5px] font-medium px-4 py-3 rounded-[10px]">

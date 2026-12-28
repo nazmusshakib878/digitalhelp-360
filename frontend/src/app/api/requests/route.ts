@@ -12,6 +12,7 @@ import { SERVICES } from "@/data/services";
 import {
   DocumentMeta,
   makeOrderReference,
+  validateDocumentRefs,
   validateFiles,
   validateOrderPayload,
 } from "@/lib/order";
@@ -24,6 +25,7 @@ import {
   documentStorageAvailable,
   signedDocumentUrl,
   uploadOrderDocuments,
+  verifyDocumentRefs,
 } from "@/lib/documents";
 
 export async function GET(req: Request) {
@@ -114,9 +116,31 @@ export async function POST(req: Request) {
   const id = `req-${randomUUID()}`;
   const reference = makeOrderReference(now, randomUUID());
 
+  const refsResult = validateDocumentRefs(body.documentRefs);
+  if (!refsResult.ok) {
+    return NextResponse.json({ error: refsResult.error }, { status: 400 });
+  }
+  const documentRefs = refsResult.value;
+
   let documents: DocumentMeta[] = [];
   let documentsUploaded = false;
-  if (files.length > 0) {
+  if (documentRefs.length > 0) {
+    // Files already uploaded browser -> private Blob directly (large
+    // files bypass the serverless body limit). Verify they exist.
+    try {
+      documents = await verifyDocumentRefs(documentRefs);
+      documentsUploaded = true;
+    } catch (err) {
+      console.error("Document verify failed:", err);
+      return NextResponse.json(
+        {
+          error:
+            "ডকুমেন্ট আপলোড করা যায়নি। আবার চেষ্টা করুন, অথবা অর্ডার করে WhatsApp-এ ডকুমেন্ট পাঠান।",
+        },
+        { status: 502 }
+      );
+    }
+  } else if (files.length > 0) {
     if (documentStorageAvailable()) {
       try {
         documents = await uploadOrderDocuments(id, files);
@@ -180,7 +204,8 @@ export async function POST(req: Request) {
         storageConfigured: true,
         whatsappHandoff: false,
         documentsUploaded,
-        documentsPendingWhatsApp: files.length > 0 && !documentsUploaded,
+        documentsPendingWhatsApp:
+          (files.length > 0 || documentRefs.length > 0) && !documentsUploaded,
       },
       { status: 201 }
     );
@@ -198,7 +223,7 @@ export async function POST(req: Request) {
           storageConfigured: false,
           whatsappHandoff: true,
           documentsUploaded: false,
-          documentsPendingWhatsApp: files.length > 0,
+          documentsPendingWhatsApp: files.length > 0 || documentRefs.length > 0,
         },
         { status: 200 }
       );

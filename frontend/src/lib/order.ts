@@ -20,15 +20,93 @@ export function isHighlightService(id: string): id is HighlightServiceId {
 
 /* ---------------- document upload limits ---------------- */
 
-export const MAX_FILES = 8;
-export const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB per file
-export const MAX_TOTAL_BYTES = 15 * 1024 * 1024; // 15 MB total
+export const MAX_FILES = 20;
+export const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB per file
+export const MAX_TOTAL_BYTES = 100 * 1024 * 1024; // 100 MB total
 export const ALLOWED_FILE_TYPES = [
   "application/pdf",
   "image/jpeg",
   "image/png",
+  "image/webp",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/plain",
 ] as const;
-export const ALLOWED_FILE_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"];
+export const ALLOWED_FILE_EXTENSIONS = [
+  ".pdf", ".jpg", ".jpeg", ".png", ".webp",
+  ".doc", ".docx", ".xls", ".xlsx", ".txt",
+];
+export const FILE_TYPE_BY_EXTENSION: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".xls": "application/vnd.ms-excel",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".txt": "text/plain",
+};
+export const ACCEPT_FILE_TYPES =
+  ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt," +
+  ALLOWED_FILE_TYPES.join(",");
+
+/** Content type for a file name, or null when the type is not allowed. */
+export function fileContentType(name: string): string | null {
+  const lower = name.toLowerCase();
+  for (const [ext, type] of Object.entries(FILE_TYPE_BY_EXTENSION)) {
+    if (lower.endsWith(ext)) return type;
+  }
+  return null;
+}
+
+/** Direct-to-Blob upload pathname: documents/tmp-<uuid>/<uuid>-<file> */
+const UPLOAD_PATH_RE =
+  /^documents\/tmp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/.+$/i;
+export function isValidUploadPathname(pathname: string): boolean {
+  return (
+    pathname.length <= 500 &&
+    !pathname.includes("..") &&
+    UPLOAD_PATH_RE.test(pathname) &&
+    fileContentType(pathname) !== null
+  );
+}
+
+export type DocumentRef = {
+  name: string;
+  size: number;
+  type: string;
+  pathname: string;
+};
+
+/** Validate document refs sent after direct-to-Blob upload. */
+export function validateDocumentRefs(
+  refs: unknown
+): { ok: true; value: DocumentRef[] } | { ok: false; error: string } {
+  if (refs === undefined || refs === null) return { ok: true, value: [] };
+  if (!Array.isArray(refs)) return { ok: false, error: "ডকুমেন্ট তথ্য সঠিক নয়" };
+  const value: DocumentRef[] = [];
+  for (const raw of refs) {
+    if (!raw || typeof raw !== "object") {
+      return { ok: false, error: "ডকুমেন্ট তথ্য সঠিক নয়" };
+    }
+    const r = raw as Record<string, unknown>;
+    const name = typeof r.name === "string" ? r.name.trim() : "";
+    const size = typeof r.size === "number" ? r.size : NaN;
+    const pathname = typeof r.pathname === "string" ? r.pathname : "";
+    const type = fileContentType(name) ?? "";
+    if (!name || name.length > 200 || !Number.isFinite(size) || !isValidUploadPathname(pathname)) {
+      return { ok: false, error: "ডকুমেন্ট তথ্য সঠিক নয়" };
+    }
+    value.push({ name, size, type, pathname });
+  }
+  const err = validateFiles(value);
+  if (err) return { ok: false, error: err };
+  return { ok: true, value };
+}
 
 export type DocumentMeta = {
   name: string;
@@ -57,18 +135,18 @@ export function validateFiles(files: FileLike[]): string | null {
       !file.type ||
       (ALLOWED_FILE_TYPES as readonly string[]).includes(file.type);
     if (!extOk || !typeOk) {
-      return `“${file.name}” গ্রহণযোগ্য নয় — শুধু PDF, JPG বা PNG ফাইল দিন`;
+      return `“${file.name}” গ্রহণযোগ্য নয় — শুধু PDF, JPG, PNG, WEBP, DOC, DOCX, XLS, XLSX বা TXT ফাইল দিন`;
     }
     if (file.size <= 0) {
       return `“${file.name}” খালি ফাইল — সঠিক ফাইল দিন`;
     }
     if (file.size > MAX_FILE_BYTES) {
-      return `“${file.name}” ৫ MB-এর বেশি — ছোট ফাইল দিন`;
+      return `“${file.name}” 25 MB-এর বেশি — ছোট ফাইল দিন`;
     }
     total += file.size;
   }
   if (total > MAX_TOTAL_BYTES) {
-    return "সব ফাইল মিলিয়ে সর্বোচ্চ ১৫ MB হতে পারবে";
+    return "সব ফাইল মিলিয়ে সর্বোচ্চ 100 MB হতে পারবে";
   }
   return null;
 }
