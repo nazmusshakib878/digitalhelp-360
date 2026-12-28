@@ -30,6 +30,7 @@ commit real values.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | **Yes** | Admin login for `/admin` (session cookie). Set real values only in Vercel env, never in code. Without both, admin APIs return 503 (locked). |
 | `ADMIN_SESSION_SECRET`          | No        | Long random secret for signing admin session cookies; derived from the credentials when empty. |
 | `ADMIN_API_TOKEN`               | No        | Optional fallback `x-admin-token` header for scripts. |
+| `BLOB_READ_WRITE_TOKEN`        | For production data | Private Vercel Blob store token (auto-created when the store is connected to the project). Orders + documents save privately; admin reads them server-side. |
 | `SUPABASE_URL`                  | For production data | Supabase project URL for server-side storage. May be omitted if `NEXT_PUBLIC_SUPABASE_URL` is set. |
 | `SUPABASE_SERVICE_ROLE_KEY`     | For production data | **Secret** service-role key. Server only — never expose it as a `NEXT_PUBLIC_*` variable. |
 | `NEXT_PUBLIC_SUPABASE_URL`      | Optional  | Public Supabase URL (browser auth/client features).                     |

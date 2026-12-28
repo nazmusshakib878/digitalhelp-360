@@ -5,6 +5,7 @@ import { AppProvider } from "@/context/AppContext";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { GlobalModals } from "@/components/GlobalModals";
+import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -64,6 +65,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="flex-1 w-full">{children}</main>
           <SiteFooter />
           <GlobalModals />
+          <WhatsAppFloat />
         </AppProvider>
       </body>
     </html>

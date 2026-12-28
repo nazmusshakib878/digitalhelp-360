@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
-import { supabaseConfig } from "@/lib/store";
+import { put } from "@vercel/blob";
+import { blobConfigured, supabaseConfig } from "@/lib/store";
 import type { DocumentMeta } from "@/lib/order";
 
 /**
@@ -18,7 +19,7 @@ import type { DocumentMeta } from "@/lib/order";
  */
 
 export function documentStorageAvailable(): boolean {
-  return supabaseConfig() !== null;
+  return supabaseConfig() !== null || blobConfigured();
 }
 
 function bucketName(): string {
@@ -43,6 +44,27 @@ export async function uploadOrderDocuments(
   files: File[]
 ): Promise<DocumentMeta[]> {
   const config = supabaseConfig();
+  if (!config && blobConfigured()) {
+    // Private Vercel Blob store: documents/<order-id>/<file>, never public.
+    const metas: DocumentMeta[] = [];
+    for (const file of files) {
+      const storagePath = `documents/${orderId}/${randomUUID()}-${safeFileName(file.name)}`;
+      await put(storagePath, file, {
+        access: "private",
+        contentType: file.type || "application/octet-stream",
+        addRandomSuffix: false,
+        allowOverwrite: false,
+      });
+      metas.push({
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        uploaded: true,
+        storagePath,
+      });
+    }
+    return metas;
+  }
   if (!config) throw new Error("Document storage is not configured");
   const bucket = bucketName();
   const metas: DocumentMeta[] = [];
@@ -88,6 +110,11 @@ export async function signedDocumentUrl(
   storagePath: string,
   expiresInSeconds = 3600
 ): Promise<string | null> {
+  if (!supabaseConfig() && blobConfigured()) {
+    // Private Blob documents download through the authenticated admin
+    // route, which streams them after requireAdmin checks.
+    return `/api/admin/documents?path=${encodeURIComponent(storagePath)}`;
+  }
   const config = supabaseConfig();
   if (!config) return null;
   try {

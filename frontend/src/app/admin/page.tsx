@@ -477,15 +477,16 @@ export default function AdminPanelPage() {
 
       {storageUnavailable && (
         <div className="bg-[#FEF2F2] dark:bg-[#450A0A] border border-[#FECACA] dark:border-[#991B1B] text-[#991B1B] dark:text-[#FCA5A5] rounded-[12px] p-4 text-[14px] font-bold">
-          সতর্কতা: সার্ভারে স্থায়ী স্টোরেজ (Supabase) সেট করা নেই — নতুন অর্ডার
-          সংরক্ষণ হচ্ছে না এবং এই তালিকা খালি দেখাবে। Vercel-এ SUPABASE_URL ও
+          সতর্কতা: সার্ভারে স্থায়ী স্টোরেজ সেট করা নেই — নতুন অর্ডার
+          সংরক্ষণ হচ্ছে না এবং এই তালিকা খালি দেখাবে। Vercel-এ private Blob
+          store connect করুন (BLOB_READ_WRITE_TOKEN) অথবা SUPABASE_URL ও
           SUPABASE_SERVICE_ROLE_KEY সেট করে redeploy করুন।
         </div>
       )}
       {!storageUnavailable && !documentStorage && (
         <div className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] rounded-[12px] p-4 text-[14px] font-bold">
-          ডকুমেন্ট স্টোরেজ (Supabase) সেট করা নেই — কাস্টমারের ফাইল সার্ভারে আসবে
-          না, WhatsApp-এ চাইতে হবে। SUPABASE_URL ও SUPABASE_SERVICE_ROLE_KEY সেট
+          ডকুমেন্ট স্টোরেজ সেট করা নেই — কাস্টমারের ফাইল সার্ভারে আসবে
+          না, WhatsApp-এ চাইতে হবে। private Blob store বা Supabase সেট
           করলে ফাইল সরাসরি এখানে দেখা যাবে।
         </div>
       )}

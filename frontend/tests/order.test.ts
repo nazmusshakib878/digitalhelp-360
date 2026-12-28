@@ -133,3 +133,30 @@ test("makeOrderReference and confirm message carry the reference", () => {
   assert.ok(message.includes("Test User"));
   assert.ok(message.includes("Accept"));
 });
+
+test("orderWhatsAppMessageBn carries the full order to the owner number", async () => {
+  const { orderWhatsAppMessageBn, whatsappLink, SUPPORT_WHATSAPP } =
+    await import("../src/lib/order.ts");
+  const msg = orderWhatsAppMessageBn({
+    reference: "DH360-2612-TEST01",
+    service: "প্রফেশনাল সিভি ও রেজুমে",
+    serviceId: "cv-resume",
+    name: "Test User",
+    phone: "01926801880",
+    email: "user@example.com",
+    deadline: "3 days",
+    note: "urgent",
+    extraFields: { targetJob: "Bank officer", education: "BBA" },
+    documentNames: ["cv.pdf", "photo.jpg"],
+  });
+  assert.ok(msg.includes("DH360-2612-TEST01"));
+  assert.ok(msg.includes("Test User"));
+  assert.ok(msg.includes("01926801880"));
+  assert.ok(msg.includes("Bank officer"));
+  assert.ok(msg.includes("cv.pdf"));
+  assert.ok(msg.includes("অ্যাটাচ"));
+  const link = whatsappLink(msg);
+  assert.ok(link.startsWith(`https://wa.me/${SUPPORT_WHATSAPP}?text=`));
+  assert.equal(SUPPORT_WHATSAPP, "8801926801880");
+  assert.ok(decodeURIComponent(link.split("text=")[1]).includes("DH360-2612-TEST01"));
+});

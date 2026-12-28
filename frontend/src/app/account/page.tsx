@@ -26,7 +26,11 @@ import { HighlightCards } from "@/components/HighlightCards";
 import { SAMPLE_JOBS } from "@/data/jobs";
 import { isExpired, parseDeadline } from "@/lib/job-search";
 import { isValidBdPhone, normalizeBdPhone } from "@/lib/phone";
-import { FIELD_LABELS_BN, whatsappLink } from "@/lib/order";
+import {
+  FIELD_LABELS_BN,
+  orderWhatsAppMessageBn,
+  whatsappLink,
+} from "@/lib/order";
 import {
   normalizeRequestStatus,
   REQUEST_STATUS_LABELS_BN,
@@ -45,6 +49,12 @@ type MyOrder = {
   documents?: { name: string; size?: number; uploaded?: boolean }[];
   extraFields?: Record<string, string>;
   note?: string;
+  whatsapp?: string;
+  email?: string;
+  deadline?: string;
+  saved?: boolean;
+  whatsappHandoff?: boolean;
+  whatsappSent?: boolean;
 };
 
 type LocalDoc = {
@@ -317,7 +327,10 @@ export default function AccountPage() {
         }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error || "Request failed");
+      if (!res.ok && res.status < 500) {
+        throw new Error(data?.error || "Request failed");
+      }
+      const savedClaim = res.ok && data?.saved !== false;
       const entry: MyOrder = {
         id: typeof data?.request?.id === "string" ? data.request.id : `claim-${Date.now()}`,
         reference: typeof data?.reference === "string" ? data.reference : undefined,
@@ -326,16 +339,39 @@ export default function AccountPage() {
         phone,
         createdAt: new Date().toISOString(),
         status: "pending",
+        note,
+        saved: savedClaim,
+        whatsappHandoff: !savedClaim,
+        whatsappSent: !savedClaim,
       };
       const next = [entry, ...orders];
       setOrders(next);
       localStorage.setItem(REQUESTS_KEY, JSON.stringify(next.slice(0, 50)));
       setClaimDone(entry);
       setClaim({ name: "", phone: "", method: "bKash", trxId: "", related: "" });
+      if (!savedClaim) {
+        window.open(
+          whatsappLink(
+            orderWhatsAppMessageBn({
+              reference: entry.reference,
+              service: entry.service,
+              name: entry.name || "",
+              phone,
+              note,
+            })
+          ),
+          "_blank",
+          "noopener,noreferrer"
+        );
+      }
       showToast(
-        bn
-          ? "পেমেন্ট দাবি জমা হয়েছে — ম্যানুয়াল যাচাই বাকি আছে"
-          : "Payment claim submitted — manual verification is pending"
+        savedClaim
+          ? bn
+            ? "পেমেন্ট দাবি জমা হয়েছে — ম্যানুয়াল যাচাই বাকি আছে"
+            : "Payment claim submitted — manual verification is pending"
+          : bn
+            ? "WhatsApp খুলেছে — Send চাপলেই পেমেন্ট দাবি পৌঁছে যাবে"
+            : "WhatsApp opened — press Send and the payment claim reaches us"
       );
     } catch (err) {
       setClaimError(
@@ -547,7 +583,17 @@ export default function AccountPage() {
                       <span
                         className={`border font-bold text-[12px] px-2.5 py-1 rounded-full ${STATUS_CHIP[status]}`}
                       >
-                        {bn ? REQUEST_STATUS_LABELS_BN[status] : status.replace("_", " ")}
+                        {order.whatsappHandoff
+                          ? order.whatsappSent
+                            ? bn
+                              ? "WhatsApp-এ পাঠানো হয়েছে"
+                              : "Sent on WhatsApp"
+                            : bn
+                              ? "WhatsApp-এ পাঠানো বাকি"
+                              : "WhatsApp send pending"
+                          : bn
+                            ? REQUEST_STATUS_LABELS_BN[status]
+                            : status.replace("_", " ")}
                       </span>
                       <button
                         type="button"
@@ -566,9 +612,13 @@ export default function AccountPage() {
                     <div className="border-t border-[#E2E8F0] dark:border-[#23415C] bg-[#F5F8FA] dark:bg-[#0B1924] px-4 py-4 flex flex-col gap-3 text-[14px]">
                       <p className="text-[#475569] dark:text-[#CBD5E1]">
                         {status === "pending" &&
-                          (bn
-                            ? "অর্ডার জমা হয়েছে — আমরা Accept করলে WhatsApp-এ কনফার্ম মেসেজ পাবেন এবং স্ট্যাটাস “প্রসেসিংয়ে আছে” হবে।"
-                            : "Order submitted — once we accept, you get a WhatsApp confirm message and the status becomes In Processing.")}
+                          (order.whatsappHandoff
+                            ? bn
+                              ? "অর্ডারটি সার্ভারে সংরক্ষণ হয়নি — WhatsApp-এ পাঠালেই আমাদের কাছে পৌঁছাবে। নিচের বাটনে আবার পাঠাতে পারবেন।"
+                              : "This order was not saved on the server — it reaches us when sent on WhatsApp. Use the button below to send again."
+                            : bn
+                              ? "অর্ডার জমা হয়েছে — আমরা Accept করলে WhatsApp-এ কনফার্ম মেসেজ পাবেন এবং স্ট্যাটাস “প্রসেসিংয়ে আছে” হবে।"
+                              : "Order submitted — once we accept, you get a WhatsApp confirm message and the status becomes In Processing.")}
                         {status === "in_processing" &&
                           (bn
                             ? "অর্ডার গৃহীত হয়েছে এবং কাজ চলছে।"
@@ -649,7 +699,23 @@ export default function AccountPage() {
                         </label>
                         <a
                           href={whatsappLink(
-                            `আসসালামু আলাইকুম, আমার “${order.service}” অর্ডার (রেফারেন্স: ${reference}) সম্পর্কে জানতে চাই।`
+                            order.whatsappHandoff
+                              ? orderWhatsAppMessageBn({
+                                  reference: order.reference,
+                                  service: order.service,
+                                  serviceId: order.serviceId,
+                                  name: order.name || "",
+                                  phone: order.phone || "",
+                                  whatsapp: order.whatsapp,
+                                  email: order.email,
+                                  deadline: order.deadline,
+                                  note: order.note,
+                                  extraFields: order.extraFields,
+                                  documentNames: (order.documents ?? []).map(
+                                    (d) => d.name
+                                  ),
+                                })
+                              : `আসসালামু আলাইকুম, আমার “${order.service}” অর্ডার (রেফারেন্স: ${reference}) সম্পর্কে জানতে চাই।`
                           )}
                           target="_blank"
                           rel="noopener noreferrer"

@@ -4,6 +4,7 @@ import {
   createRequest,
   listRequests,
   storageMode,
+  StoreUnavailableError,
   ServiceRequest,
 } from "@/lib/store";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -155,12 +156,33 @@ export async function POST(req: Request) {
       {
         request: saved,
         reference,
+        saved: true,
+        storageConfigured: true,
+        whatsappHandoff: false,
         documentsUploaded,
         documentsPendingWhatsApp: files.length > 0 && !documentsUploaded,
       },
       { status: 201 }
     );
   } catch (err) {
+    if (err instanceof StoreUnavailableError || storageMode() === "unavailable") {
+      // No durable server storage (Supabase not configured on Vercel).
+      // Never fake a save and never lose the order: hand it back with
+      // saved=false so the UI sends the full order to the owner's
+      // WhatsApp (01926801880) instead.
+      return NextResponse.json(
+        {
+          request: newRequest,
+          reference,
+          saved: false,
+          storageConfigured: false,
+          whatsappHandoff: true,
+          documentsUploaded: false,
+          documentsPendingWhatsApp: files.length > 0,
+        },
+        { status: 200 }
+      );
+    }
     console.error("Failed to save service request:", err);
     return NextResponse.json(
       { error: "অনুরোধ সংরক্ষণ করা যায়নি। অনুগ্রহ করে WhatsApp-এ যোগাযোগ করুন।" },

@@ -30,7 +30,7 @@ export default function SupportPage() {
             <h2 className="font-bold text-[#09283C] text-[18px]">অফিসিয়াল WhatsApp</h2>
             <p className="text-[#10283D] font-bold text-[18px]">01926801880</p>
             <a
-              href="https://wa.me/8801926801880"
+              href="https://wa.me/8801926801880?text=%E0%A6%86%E0%A6%B8%E0%A6%B8%E0%A6%BE%E0%A6%B2%E0%A6%BE%E0%A6%AE%E0%A7%81%20%E0%A6%86%E0%A6%B2%E0%A6%BE%E0%A6%87%E0%A6%95%E0%A7%81%E0%A6%AE%2C%20Digital%20Help%20360%20%E2%80%94%20%E0%A6%B8%E0%A6%BE%E0%A6%AA%E0%A7%8B%E0%A6%B0%E0%A7%8D%E0%A6%9F%20%E0%A6%A6%E0%A6%B0%E0%A6%95%E0%A6%BE%E0%A6%B0%E0%A5%A4"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px]"
@@ -45,7 +45,7 @@ export default function SupportPage() {
             <h2 className="font-bold text-[#09283C] text-[18px]">সরাসরি কল</h2>
             <p className="text-[#64748B] text-[14px]">সকাল ১০টা – রাত ৮টা</p>
             <a
-              href="tel:01926801880"
+              href="tel:+8801926801880"
               className="inline-flex items-center justify-center gap-2 bg-white border border-[#E2E8F0] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px]"
             >
               01926801880
