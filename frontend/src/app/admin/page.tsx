@@ -7,7 +7,6 @@ import {
   Check,
   Copy,
   FileText,
-  Lock,
   LogOut,
   MessageCircle,
   Pencil,
@@ -15,7 +14,6 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  ShieldCheck,
   Trash2,
   Wallet,
   XCircle,
@@ -327,7 +325,14 @@ export default function AdminPanelPage() {
           className="bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[16px] p-6 shadow-sm flex flex-col gap-4"
         >
           <div className="flex items-center gap-2.5 text-[#008A78] dark:text-[#20C8AB]">
-            <Lock className="w-6 h-6" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/logo-icon.svg"
+              alt="Digital Help 360 logo"
+              width={44}
+              height={44}
+              className="w-11 h-11 rounded-[10px] shrink-0"
+            />
             <h1 className="font-bold text-[#09283C] dark:text-white text-[22px]">
               Admin Login
             </h1>
@@ -679,9 +684,14 @@ export default function AdminPanelPage() {
     <div className="max-w-[980px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <span className="bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB] p-2.5 rounded-[10px]">
-            <ShieldCheck className="w-6 h-6" />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/logo-icon.svg"
+            alt="Digital Help 360 logo"
+            width={44}
+            height={44}
+            className="w-11 h-11 rounded-[10px] shrink-0"
+          />
           <div>
             <h1 className="font-bold text-[#09283C] dark:text-white text-[24px]">
               Admin — অর্ডারসমূহ
