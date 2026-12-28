@@ -37,6 +37,8 @@ commit real values.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional  | Public anon key; row-level security restricts what it can access.       |
 | `GEMINI_API_KEY`                | Optional  | Enables the AI assistant (`/api/ai`). Without it the assistant is unavailable. |
 | `GEMINI_MODEL`                  | Optional  | Overrides the Gemini model used by `/api/ai`.                            |
+| `CALLMEBOT_API_KEY`             | Optional  | **Secret.** Free CallMeBot key: new website order ele owner-er WhatsApp-e sathe sathe notification jabe. Setup niche dekhen. |
+| `CALLMEBOT_PHONE`               | Optional  | Owner WhatsApp number with country code (default `8801926801880`). |
 | `SUPABASE_DOCUMENTS_BUCKET`     | Optional  | Private storage bucket for order documents. Defaults to `customer-documents` (created by `frontend/supabase/schema.sql`). |
 
 ### Orders, documents and the admin panel
@@ -125,3 +127,21 @@ admin credentials are frontend-only — and see `backend/README.md`.
 - `service_requests` and `site_settings` have RLS enabled with no
   public policies: only the server (service role) can access them, so
   customer names/phone numbers are never publicly readable.
+
+### Free WhatsApp notification on new order (CallMeBot)
+
+Notun website order save holei owner-er WhatsApp-e sathe sathe message
+pathanor free bebostha (CallMeBot personal-use API,
+https://www.callmebot.com/blog/free-api-whatsapp-messages/):
+
+1. CallMeBot bot number **+34 694 242 562** phone-er contacts-e save korun.
+2. Oi number-e WhatsApp-e message pathan: `I allow callmebot to send me messages`
+3. Bot reply-te ekta **APIKEY** dibe. Seta secret — code/chat-e na,
+   Vercel env-e `CALLMEBOT_API_KEY` hishebe bosan (Production), tarpor redeploy.
+4. Chaile `CALLMEBOT_PHONE`-e nijer number (country code soho) bosan;
+   na bosale default owner number `8801926801880` use hobe.
+
+Key na thakle notification hobe na, kintu order ager motoi save hobe.
+Message-e sudhu service, customer naam, phone/WhatsApp, reference ar
+admin link thake — document ba sensitive field jay na. Note: message-ti
+CallMeBot third-party service hoye owner-er nijer WhatsApp-e jay.

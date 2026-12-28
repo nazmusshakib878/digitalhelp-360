@@ -16,6 +16,10 @@ import {
   validateOrderPayload,
 } from "@/lib/order";
 import {
+  notifyOwnerNewOrder,
+  whatsappNotificationConfigured,
+} from "@/lib/notify-owner";
+import {
   documentStorageAvailable,
   signedDocumentUrl,
   uploadOrderDocuments,
@@ -41,6 +45,7 @@ export async function GET(req: Request) {
         requests,
         storage: storageMode(),
         documentStorage: documentStorageAvailable(),
+        whatsappNotification: whatsappNotificationConfigured(),
       },
       { headers: { "Cache-Control": "no-store" } }
     );
@@ -155,6 +160,15 @@ export async function POST(req: Request) {
   };
   try {
     const saved = await createRequest(newRequest);
+    // Best-effort free WhatsApp alert to the owner (CallMeBot).
+    // No-op without CALLMEBOT_API_KEY; failure never fails the order.
+    await notifyOwnerNewOrder({
+      service: serviceTitle,
+      name: input.name,
+      phone: input.phone,
+      whatsapp: input.whatsapp,
+      reference,
+    });
     return NextResponse.json(
       {
         request: saved,

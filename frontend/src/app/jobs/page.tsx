@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { formatDateEnglish } from "@/lib/format-date";
 import { JOB_CIRCULARS, type Job } from "@/data/jobs";
 import {
   daysUntilDeadline,
@@ -68,18 +69,10 @@ type SpeechRecognitionLike = {
   start: () => void;
 };
 
-function toBengaliDigits(num: number) {
-  return String(num).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
-}
-
 function formatDeadline(job: Job, lang: "bn" | "en") {
   const date = parseDeadline(job.deadlineDate);
   if (!date) return job.deadlineDate;
-  const formatted = date.toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const formatted = formatDateEnglish(date);
   return lang === "bn" ? `শেষ তারিখ: ${formatted}` : `Deadline: ${formatted}`;
 }
 
@@ -390,7 +383,7 @@ export default function JobsPage() {
         <Info className="w-5 h-5 text-[#008A78] shrink-0" />
         <p className="text-[#065F54] text-[14px] font-medium">
           {bn
-            ? "শেষ তারিখ অফিসিয়াল সার্কুলার অনুযায়ী; আবেদনের আগে অফিসিয়াল লিংকে যাচাই করুন। সর্বশেষ আপডেট: ২৮ ডিসেম্বর ২০২৬"
+            ? "শেষ তারিখ অফিসিয়াল সার্কুলার অনুযায়ী; আবেদনের আগে অফিসিয়াল লিংকে যাচাই করুন। সর্বশেষ আপডেট: 28 December 2026"
             : "Deadlines follow the official circular; check the official link before applying. Last updated: 28 December 2026"}
         </p>
       </div>
@@ -446,7 +439,7 @@ export default function JobsPage() {
                 />
                 <span className="text-[#64748B] text-[14px]">
                   {bn
-                    ? `মেয়াদ শেষগুলোও দেখান (${toBengaliDigits(expiredCount)})`
+                    ? `মেয়াদ শেষগুলোও দেখান (${expiredCount})`
                     : `Also show closed listings (${expiredCount})`}
                 </span>
               </label>
@@ -458,7 +451,7 @@ export default function JobsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-[#09283C] text-[20px]">
               {bn
-                ? `${toBengaliDigits(filteredJobs.length)}টি সার্কুলার`
+                ? `${filteredJobs.length}টি সার্কুলার`
                 : `${filteredJobs.length} Circulars`}
             </h2>
             <div className="flex items-center gap-2">
@@ -565,7 +558,7 @@ export default function JobsPage() {
                       {bn ? WINDOW_LABELS[window_].bn : WINDOW_LABELS[window_].en}
                       {!expired && days !== null && days > 0
                         ? bn
-                          ? ` (${toBengaliDigits(days)} দিন বাকি)`
+                          ? ` (${days} দিন বাকি)`
                           : ` (${days} days left)`
                         : ""}
                     </p>
