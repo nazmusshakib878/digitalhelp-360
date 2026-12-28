@@ -1,29 +1,93 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Pause, Play } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { HIGHLIGHT_SERVICES, SERVICES } from "@/data/services";
 
-/** Large decorative emoji visual per card (aria-hidden; title carries meaning). */
-const EMOJI: Record<string, string> = {
-  "cv-resume": "📄",
-  "bdjobs-account": "💼",
-  "linkedin-profile": "👔",
-  "nu-admission": "🎓",
-};
+/**
+ * Brand-styled header visual per highlight service.
+ * Recreated with CSS/text shapes only (no hotlinked logo files);
+ * brand names used nominatively to identify the service.
+ */
+function BrandVisual({ id }: { id: string }) {
+  if (id === "bdjobs-account") {
+    return (
+      <div className="relative flex items-center gap-3">
+        <span className="inline-flex items-baseline rounded-xl bg-white px-3.5 py-2 shadow-lg shadow-black/20 select-none">
+          <span className="text-[26px] font-black leading-none tracking-tight text-[#5C9E06]">bd</span>
+          <span className="text-[26px] font-black leading-none tracking-tight text-[#0B5FA5]">jobs</span>
+          <span className="ml-0.5 text-[13px] font-bold leading-none text-[#5C9E06]">.com</span>
+        </span>
+        <span aria-hidden="true" className="text-[34px] leading-none drop-shadow select-none">💼</span>
+      </div>
+    );
+  }
+  if (id === "linkedin-profile") {
+    return (
+      <div className="relative flex items-center gap-3">
+        <span className="inline-flex items-center gap-2 select-none">
+          <span className="flex size-[52px] items-center justify-center rounded-[10px] bg-white shadow-lg shadow-black/20">
+            <span className="text-[30px] font-black leading-none tracking-tighter text-[#0A66C2]">in</span>
+          </span>
+          <span className="text-[26px] font-black leading-none tracking-tight text-white drop-shadow-sm">
+            Linked<span className="rounded-[4px] bg-white px-1 text-[#0A66C2]">in</span>
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-[30px] leading-none drop-shadow select-none">👔</span>
+      </div>
+    );
+  }
+  if (id === "nu-admission") {
+    return (
+      <div className="relative flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-[62px] items-center justify-center rounded-full border-2 border-white/50 bg-white/25 text-[34px] leading-none shadow-lg shadow-black/20 backdrop-blur-sm select-none"
+        >
+          🎓
+        </span>
+        <span className="inline-flex flex-col leading-none select-none">
+          <span className="text-[30px] font-black tracking-tight text-white drop-shadow-sm">NU</span>
+          <span className="mt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/85">
+            National University
+          </span>
+        </span>
+      </div>
+    );
+  }
+  // cv-resume (default)
+  return (
+    <div className="relative flex items-center gap-3">
+      <span aria-hidden="true" className="relative block h-[62px] w-[50px] shrink-0 select-none">
+        <span className="absolute inset-0 rotate-[-6deg] rounded-[6px] bg-white/40" />
+        <span className="absolute inset-0 flex flex-col gap-[5px] rounded-[6px] bg-white p-[8px] shadow-lg shadow-black/20">
+          <span className="h-[7px] w-3/5 rounded-full bg-[#7C3AED]" />
+          <span className="h-[4px] w-full rounded-full bg-[#CBD5E1]" />
+          <span className="h-[4px] w-full rounded-full bg-[#CBD5E1]" />
+          <span className="h-[4px] w-4/5 rounded-full bg-[#CBD5E1]" />
+          <span className="h-[4px] w-3/5 rounded-full bg-[#DDD6FE]" />
+        </span>
+        <span className="absolute -bottom-2 -right-3 rounded-full bg-[#F59E0B] px-2 py-[3px] text-[12px] font-black leading-none text-white shadow">
+          CV
+        </span>
+      </span>
+      <span aria-hidden="true" className="text-[30px] leading-none drop-shadow select-none">✨</span>
+    </div>
+  );
+}
 
 const GRADIENTS: Record<string, string> = {
   "cv-resume": "from-[#8B5CF6] via-[#7C3AED] to-[#4F46E5]",
-  "bdjobs-account": "from-[#3B82F6] via-[#2563EB] to-[#0891B2]",
-  "linkedin-profile": "from-[#0A66C2] via-[#0A66C2] to-[#2563EB]",
+  "bdjobs-account": "from-[#5C9E06] via-[#2E8B57] to-[#0B5FA5]",
+  "linkedin-profile": "from-[#0A66C2] via-[#0A66C2] to-[#004182]",
   "nu-admission": "from-[#F59E0B] via-[#D97706] to-[#EA580C]",
 };
 
 const GLOWS: Record<string, string> = {
   "cv-resume": "hover:shadow-[#7C3AED]/30 dark:hover:shadow-[#7C3AED]/40",
-  "bdjobs-account": "hover:shadow-[#2563EB]/30 dark:hover:shadow-[#2563EB]/40",
+  "bdjobs-account": "hover:shadow-[#2E8B57]/30 dark:hover:shadow-[#2E8B57]/40",
   "linkedin-profile": "hover:shadow-[#0A66C2]/30 dark:hover:shadow-[#0A66C2]/40",
   "nu-admission": "hover:shadow-[#D97706]/30 dark:hover:shadow-[#D97706]/40",
 };
@@ -36,13 +100,13 @@ const SHORT_LINE: Record<string, { bn: string; en: string }> = {
   "nu-admission": { bn: "আবেদন ও কলেজ চয়েস সহায়তা", en: "Application and college choice" },
 };
 
-function HighlightCard({ id, bn }: { id: string; bn: boolean }) {
+function HighlightCard({ id, bn, duplicate = false }: { id: string; bn: boolean; duplicate?: boolean }) {
   const service = SERVICES.find((s) => s.id === id);
   if (!service) return null;
-  const emoji = EMOJI[id] ?? "✨";
   const line = SHORT_LINE[id];
   return (
     <article
+      aria-hidden={duplicate || undefined}
       className={`group h-full bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] hover:border-transparent rounded-[18px] overflow-hidden flex flex-col shadow-sm hover:shadow-2xl ${GLOWS[id] ?? ""} hover:-translate-y-1.5 transition-all duration-300`}
     >
       <div
@@ -54,12 +118,7 @@ function HighlightCard({ id, bn }: { id: string; bn: boolean }) {
         <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-16 size-2 rounded-full bg-white/40" />
         <span aria-hidden="true" className="pointer-events-none absolute top-8 right-24 size-1.5 rounded-full bg-white/30" />
         <div className="relative flex flex-col items-start gap-3.5">
-          <span
-            aria-hidden="true"
-            className="size-[68px] rounded-full bg-white/25 border-2 border-white/40 shadow-lg shadow-black/20 backdrop-blur-sm flex items-center justify-center text-[38px] leading-none select-none transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
-          >
-            {emoji}
-          </span>
+          <BrandVisual id={id} />
           <h3 className="font-bold text-[19px] leading-[1.3] drop-shadow-sm">
             {bn ? service.titleBn : service.titleEn}
           </h3>
@@ -73,6 +132,7 @@ function HighlightCard({ id, bn }: { id: string; bn: boolean }) {
         )}
         <Link
           href={`/order?service=${id}`}
+          tabIndex={duplicate ? -1 : undefined}
           aria-label={`${bn ? service.titleBn : service.titleEn} — ${bn ? "অর্ডার করুন" : "Order now"}`}
           className="inline-flex items-center justify-center gap-1.5 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[46px] px-3 rounded-[10px] transition-colors w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008A78]"
         >
@@ -87,7 +147,8 @@ function HighlightCard({ id, bn }: { id: string; bn: boolean }) {
 /**
  * The four front-highlighted services: CV Make, Bdjobs Account Update,
  * LinkedIn Profile Update, National University Apply.
- * Homepage: smooth auto-sliding carousel (swipe, arrows, dots).
+ * Homepage: continuously running (auto-scrolling) brand slider —
+ * pauses on hover / touch / focus, with a play-pause button.
  * User panel: simple quick-action grid.
  */
 export function HighlightCards({
@@ -97,44 +158,7 @@ export function HighlightCards({
 }) {
   const { lang } = useApp();
   const bn = lang === "bn";
-  const trackRef = useRef<HTMLDivElement>(null);
-  const pausedRef = useRef(false);
-  const [index, setIndex] = useState(0);
-  const count = HIGHLIGHT_SERVICES.length;
-
-  const goTo = useCallback(
-    (next: number) => {
-      const track = trackRef.current;
-      if (!track) return;
-      const wrapped = ((next % count) + count) % count;
-      const slide = track.children[wrapped] as HTMLElement | undefined;
-      if (slide) {
-        track.scrollTo({ left: slide.offsetLeft - track.offsetLeft, behavior: "smooth" });
-      }
-      setIndex(wrapped);
-    },
-    [count],
-  );
-
-  // Auto-advance; paused on hover / focus / touch, off for reduced motion.
-  useEffect(() => {
-    if (variant !== "home") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => {
-      if (!pausedRef.current && !document.hidden) {
-        setIndex((prev) => {
-          const next = (prev + 1) % count;
-          const track = trackRef.current;
-          const slide = track?.children[next] as HTMLElement | undefined;
-          if (track && slide) {
-            track.scrollTo({ left: slide.offsetLeft - track.offsetLeft, behavior: "smooth" });
-          }
-          return next;
-        });
-      }
-    }, 3500);
-    return () => window.clearInterval(timer);
-  }, [variant, count]);
+  const [paused, setPaused] = useState(false);
 
   if (variant === "account") {
     return (
@@ -146,89 +170,82 @@ export function HighlightCards({
     );
   }
 
-  const onScroll = () => {
-    const track = trackRef.current;
-    if (!track || track.children.length === 0) return;
-    const first = track.children[0] as HTMLElement;
-    const second = track.children[1] as HTMLElement | undefined;
-    const step = second ? second.offsetLeft - first.offsetLeft : first.offsetWidth;
-    if (step > 0) {
-      const current = Math.round(track.scrollLeft / step);
-      setIndex(Math.min(Math.max(current, 0), count - 1));
-    }
-  };
-
-  const pause = () => {
-    pausedRef.current = true;
-  };
-  const resume = () => {
-    pausedRef.current = false;
-  };
-
-  const arrowClass =
-    "size-11 shrink-0 rounded-full bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white shadow-sm hover:shadow-md hover:border-[#008A78] hover:text-[#008A78] flex items-center justify-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008A78]";
+  // Two identical halves back-to-back = seamless infinite running loop.
+  const halves = [false, true] as const;
 
   return (
     <div
       role="region"
       aria-roledescription="carousel"
       aria-label={bn ? "সবচেয়ে বেশি চাওয়া সেবাসমূহ" : "Most requested services"}
-      onMouseEnter={pause}
-      onMouseLeave={resume}
-      onFocus={pause}
-      onBlur={resume}
-      onTouchStart={pause}
-      onTouchEnd={() => window.setTimeout(resume, 2500)}
+      className="group/slider relative"
     >
+      <style>{`
+        @keyframes dh-highlight-run {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+        }
+        .dh-highlight-track {
+          animation: dh-highlight-run 26s linear infinite;
+          will-change: transform;
+        }
+        .group\\/slider:hover .dh-highlight-track,
+        .group\\/slider:focus-within .dh-highlight-track {
+          animation-play-state: paused;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .dh-highlight-track { animation: none; }
+          .dh-highlight-wrap { overflow-x: auto; }
+        }
+      `}</style>
+
       <div
-        ref={trackRef}
-        onScroll={onScroll}
-        className="flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-3 pt-2 px-1 -mx-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="dh-highlight-wrap overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]"
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => window.setTimeout(() => setPaused(false), 2500)}
       >
-        {HIGHLIGHT_SERVICES.map((highlight) => (
-          <div
-            key={highlight.id}
-            role="group"
-            aria-roledescription="slide"
-            className="snap-start shrink-0 w-[86%] sm:w-[48%] lg:w-[32%] xl:w-[31.8%]"
-          >
-            <HighlightCard id={highlight.id} bn={bn} />
-          </div>
-        ))}
+        <div
+          className="dh-highlight-track flex w-max"
+          style={paused ? { animationPlayState: "paused" } : undefined}
+        >
+          {halves.map((duplicate) =>
+            HIGHLIGHT_SERVICES.map((highlight) => (
+              <div
+                key={`${duplicate ? "dup" : "main"}-${highlight.id}`}
+                role="group"
+                aria-roledescription="slide"
+                className="shrink-0 pr-4 w-[80vw] max-w-[320px] sm:w-[300px] sm:max-w-none lg:w-[340px]"
+              >
+                <HighlightCard id={highlight.id} bn={bn} duplicate={duplicate} />
+              </div>
+            )),
+          )}
+        </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-center gap-4">
+      <div className="mt-2 flex items-center justify-center gap-3">
+        <span
+          aria-hidden="true"
+          className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#008A78]"
+        >
+          <span className={`size-2 rounded-full bg-[#008A78] ${paused ? "" : "animate-pulse"}`} />
+          {bn ? "স্লাইড চলছে" : "Slider running"}
+        </span>
         <button
           type="button"
-          onClick={() => goTo(index - 1)}
-          aria-label={bn ? "আগের সেবা" : "Previous service"}
-          className={arrowClass}
+          onClick={() => setPaused((p) => !p)}
+          aria-label={
+            paused
+              ? bn
+                ? "স্লাইড চালু করুন"
+                : "Play slider"
+              : bn
+                ? "স্লাইড থামান"
+                : "Pause slider"
+          }
+          className="size-11 shrink-0 rounded-full bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white shadow-sm hover:shadow-md hover:border-[#008A78] hover:text-[#008A78] flex items-center justify-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008A78]"
         >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-        <div className="flex items-center gap-2">
-          {HIGHLIGHT_SERVICES.map((highlight, i) => (
-            <button
-              key={highlight.id}
-              type="button"
-              onClick={() => goTo(i)}
-              aria-label={`${bn ? "সেবা" : "Service"} ${i + 1}`}
-              aria-current={i === index ? "true" : undefined}
-              className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008A78] ${
-                i === index
-                  ? "w-8 bg-[#008A78]"
-                  : "w-2.5 bg-[#CBD5E1] dark:bg-[#1E3A50] hover:bg-[#94A3B8]"
-              }`}
-            />
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => goTo(index + 1)}
-          aria-label={bn ? "পরের সেবা" : "Next service"}
-          className={arrowClass}
-        >
-          <ChevronRight className="w-5 h-5" />
+          {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
         </button>
       </div>
     </div>
