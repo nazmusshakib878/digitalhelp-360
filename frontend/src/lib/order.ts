@@ -174,16 +174,10 @@ export const SERVICE_FIELDS: Record<string, OrderFieldDef[]> = {
     { key: "skills", labelBn: "দক্ষতা ও প্রশিক্ষণ", labelEn: "Skills & training", placeholderBn: "কম্পিউটার, ভাষা, কোর্স ইত্যাদি", multiline: true, maxLength: 600 },
   ],
   "bdjobs-account": [
-    { key: "accountContact", labelBn: "Bdjobs অ্যাকাউন্টের ইমেইল/মোবাইল", labelEn: "Bdjobs account email/mobile", placeholderBn: "যে ইমেইল/নম্বর দিয়ে অ্যাকাউন্ট খোলা (পাসওয়ার্ড নয়)", maxLength: 200 },
-    { key: "targetCategory", labelBn: "কোন ধরনের চাকরি খুঁজছেন?", labelEn: "Target job category", placeholderBn: "যেমন: ব্যাংক, আইটি, অ্যাকাউন্টস, মার্কেটিং", maxLength: 200 },
-    { key: "education", labelBn: "শিক্ষাগত যোগ্যতা", labelEn: "Education", multiline: true, maxLength: 1000 },
-    { key: "experience", labelBn: "কাজের অভিজ্ঞতা (থাকলে)", labelEn: "Work experience (if any)", multiline: true, maxLength: 1000 },
+    { key: "accountContact", labelBn: "Bdjobs username / ইমেইল / মোবাইল", labelEn: "Bdjobs username / email / mobile", placeholderBn: "যে username/ইমেইল/নম্বর দিয়ে অ্যাকাউন্ট খোলা", maxLength: 200 },
   ],
   "linkedin-profile": [
-    { key: "profileUrl", labelBn: "LinkedIn প্রোফাইল লিংক (থাকলে)", labelEn: "LinkedIn profile URL (if any)", placeholderBn: "linkedin.com/in/… (পাসওয়ার্ড নয়)", maxLength: 300 },
-    { key: "targetRole", labelBn: "কোন পদের জন্য প্রোফাইল সাজাতে চান?", labelEn: "Target role", placeholderBn: "যেমন: ডিজিটাল মার্কেটার, সফটওয়্যার ইঞ্জিনিয়ার", maxLength: 200 },
-    { key: "education", labelBn: "শিক্ষাগত যোগ্যতা", labelEn: "Education", multiline: true, maxLength: 1000 },
-    { key: "experience", labelBn: "কাজের অভিজ্ঞতা (থাকলে)", labelEn: "Work experience (if any)", multiline: true, maxLength: 1000 },
+    { key: "profileUrl", labelBn: "LinkedIn username / প্রোফাইল লিংক", labelEn: "LinkedIn username / profile link", placeholderBn: "linkedin.com/in/… অথবা username", maxLength: 300 },
   ],
   "bdjobs-linkedin": [
     { key: "accountContact", labelBn: "অ্যাকাউন্টের ইমেইল/মোবাইল বা প্রোফাইল লিংক", labelEn: "Account email/mobile or profile URL", placeholderBn: "পাসওয়ার্ড দেবেন না", maxLength: 300 },

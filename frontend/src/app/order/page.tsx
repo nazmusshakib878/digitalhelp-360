@@ -669,8 +669,8 @@ function OrderForm() {
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   {bn
-                    ? "আপনার সব personal details গোপন থাকবে — শুধু এই কাজের জন্যই ব্যবহার হবে। Username/email/profile link দিলেই হবে, password form-e দিতে হবে না। Login লাগলে WhatsApp-এ কথা হবে, কাজ শেষে password change করে নিবেন।"
-                    : "All your personal details stay private — used only for this work. Username/email/profile link is enough; no password in this form. If login is needed we will talk on WhatsApp, and you change your password after the work."}
+                    ? "আপনার সব personal details গোপন থাকবে — শুধু এই কাজের জন্যই ব্যবহার হবে। Username/email/profile link দিলেই হবে, password form-e দিতে হবে না। বাকি তথ্য/login লাগলে আমরা নিজে contact করে ঠিক করে নিবো, কাজ শেষে password change করে নিবেন।"
+                    : "All your personal details stay private — used only for this work. Username/email/profile link is enough; no password in this form. We will contact you for the rest/details and login, and you change your password after the work."}
                 </span>
               </p>
               <a
