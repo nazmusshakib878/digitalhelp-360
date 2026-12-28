@@ -173,6 +173,7 @@ export function SiteHeader() {
             {[
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
               { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
+              { href: "/order", bn: "অর্ডার করুন", en: "Order" },
               { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },
               { href: "/account", bn: "অ্যাকাউন্ট", en: "Account" },
               { href: "/support", bn: "সহায়তা", en: "Support" },
@@ -246,6 +247,7 @@ export function SiteHeader() {
               { href: "/jobs", bn: "চাকরি খুঁজুন", en: "Find Jobs" },
               { href: "/bank-jobs", bn: "ব্যাংক চাকরি", en: "Bank Jobs" },
               { href: "/cv-maker", bn: "CV তৈরি", en: "CV Maker" },
+              { href: "/order", bn: "অর্ডার করুন", en: "Order" },
               { href: "/admissions/xi-hsc", bn: "XI / HSC ভর্তি", en: "XI / HSC Admission" },
               ...uniLinks,
               { href: "/ai-assistant", bn: "AI সহকারী", en: "AI Assistant" },

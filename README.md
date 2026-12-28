@@ -34,6 +34,33 @@ commit real values.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional  | Public anon key; row-level security restricts what it can access.       |
 | `GEMINI_API_KEY`                | Optional  | Enables the AI assistant (`/api/ai`). Without it the assistant is unavailable. |
 | `GEMINI_MODEL`                  | Optional  | Overrides the Gemini model used by `/api/ai`.                            |
+| `SUPABASE_DOCUMENTS_BUCKET`     | Optional  | Private storage bucket for order documents. Defaults to `customer-documents` (created by `frontend/supabase/schema.sql`). |
+
+### Orders, documents and the admin panel
+
+- Customers order from `/order` (the four highlighted services — CV,
+  Bdjobs account update, LinkedIn profile update, National University
+  apply — are featured on the homepage and in `/account`). Every order
+  carries the customer's information, service-specific fields and
+  optional documents (PDF/JPG/PNG, max 8 files, 5 MB each, 15 MB total).
+- **With Supabase configured**, documents upload server-side to the
+  private `customer-documents` bucket under `orders/<order-id>/…` and
+  the admin panel links to them with short-lived signed URLs. Order
+  details (reference, extra fields, document metadata) are stored on
+  `service_requests` — re-run `frontend/supabase/schema.sql` once to add
+  the new columns (the app falls back to legacy columns until then).
+- **Without Supabase**, order information is still saved (local file in
+  development) but files are NOT received on the server: the customer is
+  told so and given a prefilled WhatsApp button to send the documents.
+  Uploads are never faked.
+- The admin panel (`/admin`, token login) shows only orders in three
+  lists — Pending, In Processing (accepted), Completed. Accepting an
+  order shows a ready Bengali confirm message with a one-tap WhatsApp
+  send button. Automatic SMS/WhatsApp sending would need a WhatsApp
+  Business / SMS provider account. Customers can see their status in
+  `/account` (reference + mobile number lookup, `POST /api/orders/status`).
+- Passwords/OTPs are never collected anywhere (Bdjobs/LinkedIn orders
+  explicitly warn customers not to share them).
 
 ### Storage behaviour (important)
 

@@ -1,66 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  Activity,
-  Briefcase,
-  CreditCard,
-  Download,
+  BadgeCheck,
+  Check,
+  Copy,
   FileText,
-  Headphones,
-  LayoutDashboard,
   Lock,
+  LogOut,
+  MessageCircle,
+  Phone,
+  RefreshCw,
+  RotateCcw,
   ShieldCheck,
-  Sparkles,
-  Users,
+  XCircle,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { SERVICES } from "@/data/services";
-import { REQUEST_STATUS_OPTIONS } from "@/lib/status";
+import { confirmMessageBn, FIELD_LABELS_BN } from "@/lib/order";
+import {
+  normalizeRequestStatus,
+  REQUEST_STATUS_LABELS_BN,
+  type RequestStatus,
+} from "@/lib/status";
 
 /**
- * Escape one CSV cell (RFC 4180 quoting) and neutralise spreadsheet
- * formula injection: a cell starting with =, +, -, @ (optionally after
- * whitespace) is prefixed with a single quote so Excel/Sheets show it as
- * text instead of executing it. Customer name/service/note are
- * user-supplied, so this matters.
+ * Admin panel — intentionally minimal (owner's instruction):
+ * only orders/applications, in three lists: Pending, In Processing
+ * (accepted), Completed. Accepting an order shows a ready Bengali
+ * confirm message with a one-tap WhatsApp send button (automatic
+ * SMS/WhatsApp sending needs a WhatsApp Business / SMS provider).
  */
-function csvCell(value: string): string {
-  let cell = value;
-  if (/^[\s]*[=+\-@]/.test(cell) || /^[\t\r]/.test(cell)) {
-    cell = `'${cell}`;
-  }
-  return `"${cell.replace(/"/g, '""')}"`;
-}
 
-type AdminTab =
-  | "dashboard"
-  | "applications"
-  | "services"
-  | "opportunities"
-  | "payments"
-  | "support"
-  | "banner"
-  | "logs";
+type AdminOrder = {
+  id: string;
+  reference?: string;
+  name: string;
+  phone: string;
+  whatsapp?: string;
+  email?: string;
+  serviceId?: string;
+  service: string;
+  note: string;
+  deadline?: string;
+  extraFields?: Record<string, string>;
+  documents?: {
+    name: string;
+    size?: number;
+    uploaded?: boolean;
+    signedUrl?: string;
+  }[];
+  status: RequestStatus;
+  createdAt: string;
+};
+
+type Tab = "pending" | "in_processing" | "completed";
+
+const TABS: { id: Tab; labelBn: string; emptyBn: string }[] = [
+  { id: "pending", labelBn: "পেন্ডিং", emptyBn: "কোনো পেন্ডিং অর্ডার নাই। নতুন অর্ডার এলে এখানে দেখাবে।" },
+  { id: "in_processing", labelBn: "প্রসেসিংয়ে আছে", emptyBn: "প্রসেসিংয়ে কোনো অর্ডার নাই। পেন্ডিং থেকে Accept করলে এখানে আসবে।" },
+  { id: "completed", labelBn: "সম্পন্ন", emptyBn: "এখনো কোনো অর্ডার সম্পন্ন হয়নি।" },
+];
+
+function waNumber(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.startsWith("880") ? digits : `88${digits}`;
+}
 
 export default function AdminPanelPage() {
   const { showToast } = useApp();
   const [unlocked, setUnlocked] = useState(false);
   const [adminToken, setAdminToken] = useState("");
   const [verifying, setVerifying] = useState(false);
-  const [tab, setTab] = useState<AdminTab>("dashboard");
-
-  const [applications, setApplications] = useState<
-    { id: string; customer: string; phone: string; service: string; status: string; staff: string; fee: number }[]
-  >([]);
-
+  const [tab, setTab] = useState<Tab>("pending");
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [documentStorage, setDocumentStorage] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmOrder, setConfirmOrder] = useState<AdminOrder | null>(null);
 
-  const [payments, setPayments] = useState<
-    { id: string; customer: string; method: string; trxId: string; amount: number; status: string }[]
-  >([]);
-
-  const verifyToken = async (token: string) => {
+  const loadOrders = useCallback(async (token: string) => {
     const res = await fetch("/api/requests", {
       headers: { "x-admin-token": token },
     });
@@ -69,58 +87,66 @@ export default function AdminPanelPage() {
       throw new Error(data?.error || "Unauthorized");
     }
     const data = await res.json();
-    // Server reports "unavailable" when production has no durable
-    // storage (Supabase not configured): the list is empty and new
-    // bookings are rejected with a 500 instead of being saved.
     setStorageUnavailable(data.storage === "unavailable");
-    setApplications(
-      (data.requests || []).map((r: { id: string; name: string; phone: string; service: string; status: string }) => ({
-        id: r.id,
-        customer: r.name,
-        phone: r.phone,
-        service: r.service,
-        status: r.status,
-        staff: "-",
-        fee: 0,
+    setDocumentStorage(data.documentStorage !== false);
+    setOrders(
+      (data.requests || []).map((r: AdminOrder & { status: string }) => ({
+        ...r,
+        status: normalizeRequestStatus(r.status) ?? "pending",
       }))
     );
-  };
+  }, []);
 
   useEffect(() => {
     const saved = sessionStorage.getItem("dh360-admin-token");
     if (saved) {
       // Async verification; state updates happen after the fetch resolves.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      verifyToken(saved)
+      loadOrders(saved)
         .then(() => {
           setAdminToken(saved);
           setUnlocked(true);
         })
         .catch(() => sessionStorage.removeItem("dh360-admin-token"));
     }
-  }, []);
+  }, [loadOrders]);
 
-  const [banner, setBanner] = useState({
-    titleBn: "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি",
-    subtitleBn: "কলেজ চয়েস ও অনলাইন আবেদন চলছে",
-    href: "/admissions/national-university",
-  });
-
-  const exportCsv = () => {
-    const rows = [
-      ["ID", "Customer", "Phone", "Service", "Status", "Fee"],
-      ...applications.map((a) => [a.id, a.customer, a.phone, a.service, a.status, String(a.fee)]),
-    ];
-    // BOM so Excel renders Bangla text correctly; CRLF per RFC 4180.
-    const csv =
-      "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "digitalhelp360-applications.csv";
-    link.click();
-    showToast("CSV রিপোর্ট ডাউনলোড হয়েছে!");
+  const changeStatus = async (order: AdminOrder, status: RequestStatus) => {
+    setBusyId(order.id);
+    try {
+      const res = await fetch(`/api/requests/${order.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-token": adminToken,
+        },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "update failed");
+      }
+      setOrders((prev) =>
+        prev.map((o) => (o.id === order.id ? { ...o, status } : o))
+      );
+      if (status === "in_processing") {
+        // Accept -> confirm message step.
+        setConfirmOrder({ ...order, status });
+        setTab("in_processing");
+      } else {
+        showToast(
+          status === "completed"
+            ? "অর্ডার সম্পন্ন হিসেবে মার্ক করা হয়েছে"
+            : status === "cancelled"
+              ? "অর্ডার বাতিল করা হয়েছে"
+              : "স্ট্যাটাস আপডেট হয়েছে"
+        );
+      }
+    } catch {
+      showToast("স্ট্যাটাস আপডেট করা যায়নি — আবার চেষ্টা করুন");
+    } finally {
+      setBusyId(null);
+    }
   };
 
   if (!unlocked) {
@@ -131,7 +157,7 @@ export default function AdminPanelPage() {
             e.preventDefault();
             setVerifying(true);
             try {
-              await verifyToken(adminToken);
+              await loadOrders(adminToken);
               sessionStorage.setItem("dh360-admin-token", adminToken);
               setUnlocked(true);
             } catch (err) {
@@ -144,15 +170,15 @@ export default function AdminPanelPage() {
               setVerifying(false);
             }
           }}
-          className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 shadow-sm flex flex-col gap-4"
+          className="bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[16px] p-6 shadow-sm flex flex-col gap-4"
         >
-          <div className="flex items-center gap-2.5 text-[#008A78]">
+          <div className="flex items-center gap-2.5 text-[#008A78] dark:text-[#20C8AB]">
             <Lock className="w-6 h-6" />
-            <h1 className="font-bold text-[#09283C] text-[22px]">
+            <h1 className="font-bold text-[#09283C] dark:text-white text-[22px]">
               Admin Login
             </h1>
           </div>
-          <p className="text-[#64748B] text-[14px]">
+          <p className="text-[#64748B] dark:text-[#CBD5E1] text-[14px]">
             প্রবেশ করতে সার্ভারে সেট করা অ্যাডমিন টোকেন দিন।
           </p>
           <input
@@ -162,7 +188,7 @@ export default function AdminPanelPage() {
             onChange={(e) => setAdminToken(e.target.value)}
             placeholder="অ্যাডমিন টোকেন"
             autoComplete="current-password"
-            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3 text-[15px]"
+            className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[44px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
           />
           <button
             type="submit"
@@ -175,245 +201,364 @@ export default function AdminPanelPage() {
     );
   }
 
-  const tabs: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "applications", label: "Applications", icon: FileText },
-    { id: "services", label: "Services (14)", icon: Sparkles },
-    { id: "opportunities", label: "Jobs & Admissions", icon: Briefcase },
-    { id: "payments", label: "Payments", icon: CreditCard },
-    { id: "support", label: "Support", icon: Headphones },
-    { id: "banner", label: "Banner", icon: Users },
-    { id: "logs", label: "Roles & Logs", icon: Activity },
-  ];
+  const counts: Record<Tab, number> = {
+    pending: orders.filter((o) => o.status === "pending").length,
+    in_processing: orders.filter((o) => o.status === "in_processing").length,
+    completed: orders.filter((o) => o.status === "completed").length,
+  };
+  const cancelled = orders.filter((o) => o.status === "cancelled");
+  const visible = orders.filter((o) => o.status === tab);
+  const confirmMessage = confirmOrder
+    ? confirmMessageBn({
+        name: confirmOrder.name,
+        service: confirmOrder.service,
+        reference: confirmOrder.reference || confirmOrder.id,
+      })
+    : "";
+
+  const renderOrder = (order: AdminOrder) => {
+    const reference = order.reference || order.id;
+    const busy = busyId === order.id;
+    return (
+      <article
+        key={order.id}
+        className="bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[14px] p-5 flex flex-col gap-3.5 shadow-xs"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-bold text-[#09283C] dark:text-white text-[17px]">
+              {order.service}
+            </h3>
+            <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+              রেফারেন্স: <span className="font-bold">{reference}</span> ·{" "}
+              {new Date(order.createdAt).toLocaleString("bn-BD")}
+            </p>
+          </div>
+          <span className="bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB] font-bold text-[12px] px-2.5 py-1 rounded-full">
+            {REQUEST_STATUS_LABELS_BN[order.status]}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-[14px]">
+          <span className="font-bold text-[#09283C] dark:text-white">{order.name}</span>
+          <a
+            href={`tel:+88${order.phone}`}
+            className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
+          >
+            <Phone className="w-3.5 h-3.5" />
+            {order.phone}
+          </a>
+          <a
+            href={`https://wa.me/${waNumber(order.whatsapp || order.phone)}?text=${encodeURIComponent(
+              `আসসালামু আলাইকুম ${order.name}, Digital Help 360 থেকে বলছি। আপনার “${order.service}” অর্ডার (রেফারেন্স: ${reference}) সম্পর্কে বলছি।`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            WhatsApp
+          </a>
+          {order.email && (
+            <span className="text-[#64748B] dark:text-[#94A3B8]">{order.email}</span>
+          )}
+          {order.deadline && (
+            <span className="text-[#92400E] dark:text-[#FBBF24] font-bold">
+              সময়: {order.deadline}
+            </span>
+          )}
+        </div>
+
+        {order.extraFields && Object.entries(order.extraFields).length > 0 && (
+          <dl className="bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13.5px]">
+            {Object.entries(order.extraFields).map(([key, value]) => (
+              <div key={key}>
+                <dt className="font-bold text-[#64748B] dark:text-[#94A3B8] text-[12px]">
+                  {FIELD_LABELS_BN[key] ?? key}
+                </dt>
+                <dd className="text-[#09283C] dark:text-white whitespace-pre-wrap">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
+        {order.note && (
+          <p className="text-[14px] text-[#475569] dark:text-[#CBD5E1]">
+            <span className="font-bold">নোট: </span>
+            {order.note}
+          </p>
+        )}
+
+        <div>
+          <p className="font-bold text-[#64748B] dark:text-[#94A3B8] text-[12.5px] mb-1.5">
+            ডকুমেন্ট
+          </p>
+          {order.documents && order.documents.length > 0 ? (
+            <ul className="flex flex-col gap-1.5">
+              {order.documents.map((doc, i) => (
+                <li
+                  key={`${doc.name}-${i}`}
+                  className="inline-flex flex-wrap items-center gap-2 text-[14px] text-[#09283C] dark:text-white"
+                >
+                  <FileText className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB] shrink-0" />
+                  {doc.uploaded && doc.signedUrl ? (
+                    <a
+                      href={doc.signedUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold underline"
+                    >
+                      {doc.name}
+                    </a>
+                  ) : (
+                    <span className="font-bold">{doc.name}</span>
+                  )}
+                  <span className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">
+                    {doc.uploaded
+                      ? "(সার্ভারে আপলোড হয়েছে — নামে ক্লিক করে দেখুন)"
+                      : "(সার্ভারে আসেনি — WhatsApp-এ চাইতে হবে)"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[13.5px] text-[#64748B] dark:text-[#94A3B8]">
+              কোনো ডকুমেন্ট দেওয়া হয়নি
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          {order.status === "pending" && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => changeStatus(order, "in_processing")}
+                className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[44px] px-5 rounded-[10px] cursor-pointer disabled:opacity-50"
+              >
+                <Check className="w-4 h-4" />
+                Accept করুন
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => changeStatus(order, "cancelled")}
+                className="inline-flex items-center gap-2 bg-white dark:bg-[#112434] border border-[#FECACA] dark:border-[#991B1B] text-[#DC2626] dark:text-[#FCA5A5] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer disabled:opacity-50"
+              >
+                <XCircle className="w-4 h-4" />
+                বাতিল করুন
+              </button>
+            </>
+          )}
+          {order.status === "in_processing" && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => changeStatus(order, "completed")}
+                className="inline-flex items-center gap-2 bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[14px] min-h-[44px] px-5 rounded-[10px] cursor-pointer disabled:opacity-50"
+              >
+                <BadgeCheck className="w-4 h-4" />
+                সম্পন্ন করুন
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmOrder(order)}
+                className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer disabled:opacity-50"
+              >
+                <MessageCircle className="w-4 h-4 text-[#008A78] dark:text-[#20C8AB]" />
+                কনফার্ম মেসেজ
+              </button>
+            </>
+          )}
+          {order.status === "completed" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => changeStatus(order, "in_processing")}
+              className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className="w-4 h-4" />
+              আবার প্রসেসিংয়ে নিন
+            </button>
+          )}
+          {order.status === "cancelled" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => changeStatus(order, "pending")}
+              className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className="w-4 h-4" />
+              পেন্ডিংয়ে ফেরান
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  };
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
+    <div className="max-w-[980px] mx-auto px-4 sm:px-6 py-8 flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <div className="bg-[#E6F5F2] text-[#008A78] p-2.5 rounded-[10px]">
+          <span className="bg-[#E6F5F2] dark:bg-[#0D3B36] text-[#008A78] dark:text-[#20C8AB] p-2.5 rounded-[10px]">
             <ShieldCheck className="w-6 h-6" />
-          </div>
+          </span>
           <div>
-            <h1 className="font-bold text-[#09283C] text-[24px]">
-              Digital Help 360 — Super Admin
+            <h1 className="font-bold text-[#09283C] dark:text-white text-[24px]">
+              Admin — অর্ডারসমূহ
             </h1>
-            <p className="text-[#64748B] text-[13px]">
-              Token-protected admin panel
+            <p className="text-[#64748B] dark:text-[#94A3B8] text-[13px]">
+              কেউ অর্ডার/আবেদন করলেই এখানে দেখাবে
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="inline-flex items-center gap-2 bg-[#09283C] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
-        >
-          <Download className="w-4 h-4" />
-          <span>Export CSV</span>
-        </button>
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={() =>
+              loadOrders(adminToken)
+                .then(() => showToast("তালিকা আপডেট হয়েছে"))
+                .catch(() => showToast("তালিকা আপডেট করা যায়নি"))
+            }
+            className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            রিফ্রেশ
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sessionStorage.removeItem("dh360-admin-token");
+              setAdminToken("");
+              setUnlocked(false);
+              setOrders([]);
+            }}
+            className="inline-flex items-center gap-2 bg-[#09283C] dark:bg-[#1E3A50] text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            লগআউট
+          </button>
+        </div>
       </div>
 
       {storageUnavailable && (
-        <div className="bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] rounded-[12px] p-4 text-[14px] font-bold">
-          সতর্কতা: সার্ভারে স্থায়ী স্টোরেজ (Supabase) সেট করা নেই — নতুন
-          বুকিং সংরক্ষণ হচ্ছে না (500 error) এবং এই তালিকা খালি দেখাবে।
-          Vercel-এ SUPABASE_URL ও SUPABASE_SERVICE_ROLE_KEY সেট করুন।
+        <div className="bg-[#FEF2F2] dark:bg-[#450A0A] border border-[#FECACA] dark:border-[#991B1B] text-[#991B1B] dark:text-[#FCA5A5] rounded-[12px] p-4 text-[14px] font-bold">
+          সতর্কতা: সার্ভারে স্থায়ী স্টোরেজ (Supabase) সেট করা নেই — নতুন অর্ডার
+          সংরক্ষণ হচ্ছে না এবং এই তালিকা খালি দেখাবে। Vercel-এ SUPABASE_URL ও
+          SUPABASE_SERVICE_ROLE_KEY সেট করে redeploy করুন।
+        </div>
+      )}
+      {!storageUnavailable && !documentStorage && (
+        <div className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] rounded-[12px] p-4 text-[14px] font-bold">
+          ডকুমেন্ট স্টোরেজ (Supabase) সেট করা নেই — কাস্টমারের ফাইল সার্ভারে আসবে
+          না, WhatsApp-এ চাইতে হবে। SUPABASE_URL ও SUPABASE_SERVICE_ROLE_KEY সেট
+          করলে ফাইল সরাসরি এখানে দেখা যাবে।
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] text-[13px] font-bold cursor-pointer ${
-                tab === t.id
-                  ? "bg-[#008A78] text-white"
-                  : "bg-white border border-[#E2E8F0] text-[#10283D] hover:bg-[#F5F8FA]"
+      {/* Summary counts */}
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            aria-pressed={tab === t.id}
+            className={`rounded-[14px] p-4 text-left cursor-pointer border-2 transition-colors ${
+              tab === t.id
+                ? "bg-[#008A78] border-[#008A78] text-white"
+                : "bg-white dark:bg-[#112434] border-[#E2E8F0] dark:border-[#1E3A50] text-[#09283C] dark:text-white hover:border-[#008A78]"
+            }`}
+          >
+            <p
+              className={`text-[13px] font-bold ${
+                tab === t.id ? "text-white/85" : "text-[#64748B] dark:text-[#94A3B8]"
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span>{t.label}</span>
-            </button>
-          );
-        })}
+              {t.labelBn}
+            </p>
+            <p className="font-bold text-[28px] leading-[1.2]">{counts[t.id]}</p>
+          </button>
+        ))}
       </div>
 
-      {tab === "dashboard" && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            { label: "Total Requests", value: String(applications.length), color: "text-[#2563EB]" },
-            { label: "Pending", value: String(applications.filter((a) => a.status === "pending").length), color: "text-[#D97706]" },
-            { label: "In Progress", value: String(applications.filter((a) => a.status === "in_progress").length), color: "text-[#7C3AED]" },
-            { label: "Completed", value: String(applications.filter((a) => a.status === "completed").length), color: "text-[#16A34A]" },
-          ].map((s) => (
-            <div key={s.label} className="bg-white border border-[#E2E8F0] rounded-[14px] p-4 shadow-xs">
-              <p className="text-[#64748B] text-[13px]">{s.label}</p>
-              <p className={`font-bold text-[26px] mt-1 ${s.color}`}>{s.value}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === "applications" && (
-        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 overflow-x-auto">
-          <table className="w-full text-left min-w-[680px]">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] text-[#64748B] text-[13px]">
-                <th className="py-2.5 px-3">ID & Customer</th>
-                <th className="py-2.5 px-3">Service</th>
-                <th className="py-2.5 px-3">Assigned Staff</th>
-                <th className="py-2.5 px-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-[14px]">
-              {applications.map((app) => (
-                <tr key={app.id}>
-                  <td className="py-3 px-3">
-                    <p className="font-bold text-[#09283C]">{app.customer}</p>
-                    <p className="text-[12px] text-[#64748B]">{app.id} · {app.phone}</p>
-                  </td>
-                  <td className="py-3 px-3">{app.service}</td>
-                  <td className="py-3 px-3">{app.staff}</td>
-                  <td className="py-3 px-3">
-                    <select
-                      value={app.status}
-                      onChange={async (e) => {
-                        const nextStatus = e.target.value;
-                        try {
-                          const res = await fetch(`/api/requests/${app.id}`, {
-                            method: "PATCH",
-                            headers: {
-                              "Content-Type": "application/json",
-                              "x-admin-token": adminToken,
-                            },
-                            body: JSON.stringify({ status: nextStatus }),
-                          });
-                          if (!res.ok) throw new Error("update failed");
-                          setApplications((prev) =>
-                            prev.map((a) =>
-                              a.id === app.id ? { ...a, status: nextStatus } : a
-                            )
-                          );
-                          showToast("স্ট্যাটাস আপডেট হয়েছে");
-                        } catch {
-                          showToast("স্ট্যাটাস আপডেট করা যায়নি");
-                        }
-                      }}
-                      className="border border-[#E2E8F0] rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold bg-[#F5F8FA]"
-                    >
-                      {REQUEST_STATUS_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === "services" && (
-        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-          {SERVICES.map((s) => (
-            <div key={s.id} className="border border-[#E2E8F0] rounded-[12px] p-4 flex justify-between items-center">
-              <div>
-                <p className="font-bold text-[#09283C]">{s.titleBn}</p>
-                <p className="text-[13px] text-[#64748B]">Fee: ৳300 – ৳500 · Docs: NID, Photo, Marksheet</p>
-              </div>
-              <span className="bg-[#E6F5F2] text-[#008A78] text-[12px] font-bold px-2.5 py-1 rounded-[6px]">
-                Active
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === "payments" && (
-        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 flex flex-col gap-3">
-          {payments.map((p) => (
-            <div key={p.id} className="border border-[#E2E8F0] rounded-[12px] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-bold text-[#09283C]">{p.customer} — ৳{p.amount}</p>
-                <p className="text-[13px] text-[#64748B]">{p.method} · TrxID: {p.trxId}</p>
-              </div>
-              {p.status === "pending" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayments((prev) =>
-                      prev.map((x) => (x.id === p.id ? { ...x, status: "verified" } : x))
-                    );
-                    showToast("ডেমো: পেমেন্ট যাচাই এখনো সংযুক্ত নয়।");
-                  }}
-                  className="bg-[#008A78] text-white font-bold text-[13px] min-h-[38px] px-4 rounded-[8px] cursor-pointer"
-                >
-                  Verify Payment
-                </button>
-              ) : (
-                <span className="bg-[#F0FDF4] text-[#16A34A] font-bold text-[12px] px-3 py-1 rounded-[6px]">
-                  Verified ✓
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === "banner" && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            try {
-              const res = await fetch("/api/trending", {
-                method: "PUT",
-                headers: {
-                  "Content-Type": "application/json",
-                  "x-admin-token": adminToken,
-                },
-                body: JSON.stringify(banner),
-              });
-              if (!res.ok) throw new Error("banner update failed");
-              showToast("হোমপেজ ব্যানার আপডেট হয়েছে!");
-            } catch {
-              showToast("ব্যানার আপডেট করা যায়নি");
-            }
-          }}
-          className="bg-white border border-[#E2E8F0] rounded-[16px] p-5 grid grid-cols-1 md:grid-cols-2 gap-4"
+      {/* Confirm message after Accept */}
+      {confirmOrder && (
+        <section
+          role="status"
+          className="bg-[#F0FDF4] dark:bg-[#052E16] border-2 border-[#BBF7D0] dark:border-[#166534] rounded-[14px] p-5 flex flex-col gap-3"
         >
-          <input
-            type="text"
-            value={banner.titleBn}
-            onChange={(e) => setBanner({ ...banner, titleBn: e.target.value })}
-            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3"
-          />
-          <input
-            type="text"
-            value={banner.subtitleBn}
-            onChange={(e) => setBanner({ ...banner, subtitleBn: e.target.value })}
-            className="border border-[#E2E8F0] rounded-[10px] min-h-[44px] px-3"
-          />
-          <button
-            type="submit"
-            className="bg-[#008A78] text-white font-bold text-[14px] min-h-[44px] px-5 rounded-[10px] cursor-pointer md:col-span-2 justify-self-start"
-          >
-            Save Banner
-          </button>
-        </form>
+          <h2 className="font-bold text-[#166534] dark:text-[#86EFAC] text-[17px] inline-flex items-center gap-2">
+            <BadgeCheck className="w-5 h-5" />
+            অর্ডার Accept হয়েছে — এখন কাস্টমারকে কনফার্ম মেসেজ পাঠান
+          </h2>
+          <p className="bg-white dark:bg-[#0B1924] border border-[#BBF7D0] dark:border-[#166534] rounded-[10px] p-3.5 text-[14px] text-[#09283C] dark:text-white whitespace-pre-wrap">
+            {confirmMessage}
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <a
+              href={`https://wa.me/${waNumber(confirmOrder.whatsapp || confirmOrder.phone)}?text=${encodeURIComponent(confirmMessage)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[46px] px-5 rounded-[10px]"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp-এ কনফার্ম পাঠান
+            </a>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(confirmMessage);
+                  showToast("কনফার্ম মেসেজ কপি হয়েছে");
+                } catch {
+                  showToast("কপি করা যায়নি — মেসেজটি সিলেক্ট করে কপি করুন");
+                }
+              }}
+              className="inline-flex items-center gap-2 bg-white dark:bg-[#112434] border border-[#BBF7D0] dark:border-[#166534] text-[#166534] dark:text-[#86EFAC] font-bold text-[14px] min-h-[46px] px-4 rounded-[10px] cursor-pointer"
+            >
+              <Copy className="w-4 h-4" />
+              মেসেজ কপি করুন
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmOrder(null)}
+              className="inline-flex items-center gap-2 bg-transparent text-[#166534] dark:text-[#86EFAC] font-bold text-[14px] min-h-[46px] px-3 rounded-[10px] cursor-pointer"
+            >
+              বন্ধ করুন
+            </button>
+          </div>
+          <p className="text-[12.5px] text-[#166534] dark:text-[#86EFAC]">
+            অটোমেটিক SMS/WhatsApp পাঠাতে WhatsApp Business বা SMS প্রোভাইডারের
+            অ্যাকাউন্ট লাগবে — আপাতত এই এক-ট্যাপ বাটনেই কনফার্ম যাবে।
+          </p>
+        </section>
       )}
 
-      {(tab === "opportunities" || tab === "support" || tab === "logs") && (
-        <div className="bg-white border border-[#E2E8F0] rounded-[16px] p-6 text-[#64748B] text-[15px]">
-          {tab === "opportunities" && "Jobs, Bank Jobs, Admissions & Scholarships manager এখনো সংযুক্ত নয়।"}
-          {tab === "support" && "Support Tickets এখনো সংযুক্ত নয়। WhatsApp: 01926801880"}
-          {tab === "logs" && "Roles, Activity Logs ও Backups এখনো সংযুক্ত নয়।"}
-        </div>
+      {/* Order list for the selected tab */}
+      <section className="flex flex-col gap-4" aria-label={TABS.find((t) => t.id === tab)?.labelBn}>
+        {visible.length === 0 ? (
+          <p className="bg-white dark:bg-[#112434] border border-[#E2E8F0] dark:border-[#1E3A50] rounded-[14px] p-8 text-center text-[#64748B] dark:text-[#94A3B8] text-[15px]">
+            {TABS.find((t) => t.id === tab)?.emptyBn}
+          </p>
+        ) : (
+          visible.map(renderOrder)
+        )}
+      </section>
+
+      {tab === "completed" && cancelled.length > 0 && (
+        <section className="flex flex-col gap-4" aria-label="বাতিল অর্ডার">
+          <h2 className="font-bold text-[#09283C] dark:text-white text-[18px]">
+            বাতিল অর্ডার ({cancelled.length})
+          </h2>
+          {cancelled.map(renderOrder)}
+        </section>
       )}
     </div>
   );

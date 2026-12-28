@@ -350,9 +350,39 @@ create table if not exists public.service_requests (
   service text not null check (char_length(service) between 1 and 200),
   note text not null default '' check (char_length(note) <= 1000),
   status text not null default 'pending'
-    check (status in ('pending', 'in_progress', 'completed')),
+    check (status in ('pending', 'in_progress', 'in_processing', 'completed', 'cancelled')),
   created_at timestamptz not null default now()
 );
+
+-- Order fields (phase 3): reference, contact extras, service-specific
+-- information and document metadata. Document files themselves live in
+-- the private 'customer-documents' storage bucket under
+-- orders/<order-id>/<file>; `documents` holds name/size/type/uploaded/
+-- storagePath metadata only. Re-running this file adds the columns.
+alter table public.service_requests add column if not exists reference text;
+alter table public.service_requests add column if not exists whatsapp text not null default '';
+alter table public.service_requests add column if not exists email text not null default '';
+alter table public.service_requests add column if not exists service_id text not null default '';
+alter table public.service_requests add column if not exists deadline text not null default '';
+alter table public.service_requests add column if not exists extra_fields jsonb not null default '{}'::jsonb;
+alter table public.service_requests add column if not exists documents jsonb not null default '[]'::jsonb;
+create unique index if not exists service_requests_reference_idx
+  on public.service_requests (reference) where reference is not null;
+
+-- Status values: pending -> in_processing (accepted) -> completed,
+-- plus cancelled. Legacy 'in_progress' rows are migrated; the app also
+-- maps the legacy value on read, so old rows keep working either way.
+do $$
+begin
+  alter table public.service_requests
+    drop constraint if exists service_requests_status_check;
+  alter table public.service_requests
+    add constraint service_requests_status_check
+    check (status in ('pending', 'in_progress', 'in_processing', 'completed', 'cancelled'));
+exception when others then
+  raise notice 'service_requests status constraint update skipped: %', sqlerrm;
+end $$;
+update public.service_requests set status = 'in_processing' where status = 'in_progress';
 
 create index if not exists service_requests_created_at_idx
   on public.service_requests (created_at desc);

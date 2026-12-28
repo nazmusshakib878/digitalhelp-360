@@ -25,11 +25,14 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { SERVICES, ServiceAccent } from "@/data/services";
+import { HighlightCards } from "@/components/HighlightCards";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   "career-job": Briefcase,
   "bank-job": Landmark,
   "cv-resume": FileCheck2,
+  "bdjobs-account": UserCheck,
+  "linkedin-profile": UserCheck,
   "bdjobs-linkedin": UserCheck,
   "xi-hsc": BookOpen,
   "nu-admission": GraduationCap,
@@ -80,7 +83,7 @@ const ACCENT_STYLES: Record<
 };
 
 export default function HomePage() {
-  const { lang, openBooking } = useApp();
+  const { lang } = useApp();
 
   return (
     <div className="w-full">
@@ -112,19 +115,12 @@ export default function HomePage() {
                 <span>{lang === "bn" ? "চাকরি খুঁজুন" : "Find Jobs"}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
-              <button
-                type="button"
-                onClick={() =>
-                  openBooking(
-                    lang === "bn"
-                      ? "ডিজিটাল সেবা আবেদন সহায়তা"
-                      : "Digital Service Assistance"
-                  )
-                }
-                className="inline-flex items-center gap-2 bg-[#09283C] dark:bg-[#1E3A50] hover:bg-[#10283D] dark:hover:bg-[#284B66] text-white font-bold text-[15px] min-h-[46px] px-6 rounded-[10px] cursor-pointer shadow-xs transition-colors"
+              <Link
+                href="/order"
+                className="inline-flex items-center gap-2 bg-[#09283C] dark:bg-[#1E3A50] hover:bg-[#10283D] dark:hover:bg-[#284B66] text-white font-bold text-[15px] min-h-[46px] px-6 rounded-[10px] shadow-xs transition-colors"
               >
-                <span>{lang === "bn" ? "আবেদন সহায়তা নিন" : "Get Apply Help"}</span>
-              </button>
+                <span>{lang === "bn" ? "অর্ডার করুন" : "Order a Service"}</span>
+              </Link>
               <a
                 href="tel:+8801926801880"
                 className="inline-flex items-center gap-2 bg-[#F5F8FA] dark:bg-[#162C40] border border-[#E2E8F0] dark:border-[#23415C] hover:bg-[#E6F5F2] dark:hover:bg-[#1E3A50] text-[#09283C] dark:text-white font-bold text-[15px] min-h-[46px] px-5 rounded-[10px] transition-colors"
@@ -184,19 +180,12 @@ export default function HomePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  openBooking(
-                    lang === "bn"
-                      ? "জাতীয় বিশ্ববিদ্যালয় অনার্স ভর্তি আবেদন সহায়তা"
-                      : "National University Honours Admission Help"
-                  )
-                }
-                className="flex-1 bg-[#20C8AB] hover:bg-[#19B297] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] cursor-pointer transition-colors"
+              <Link
+                href="/order?service=nu-admission"
+                className="flex-1 inline-flex items-center justify-center bg-[#20C8AB] hover:bg-[#19B297] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] transition-colors"
               >
-                {lang === "bn" ? "আবেদন সহায়তা নিন" : "Get Apply Help"}
-              </button>
+                {lang === "bn" ? "অর্ডার করুন" : "Order now"}
+              </Link>
               <Link
                 href="/admissions/national-university"
                 className="inline-flex items-center justify-center gap-1.5 bg-white/10 hover:bg-white/20 text-white font-bold text-[14px] min-h-[44px] px-4 rounded-[10px] transition-colors"
@@ -209,7 +198,28 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* All 14 Service Categories */}
+      {/* Highlighted services: CV, Bdjobs, LinkedIn, National University */}
+      <section className="max-w-[1240px] mx-auto px-4 sm:px-6 pt-10 sm:pt-12">
+        <div className="flex flex-col gap-1.5 mb-6">
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#D97706] dark:text-[#FBBF24] text-[12px] uppercase tracking-wider">
+            <Sparkles className="w-4 h-4" />
+            {lang === "bn" ? "বিশেষ সেবা" : "FEATURED SERVICES"}
+          </span>
+          <h2 className="font-bold text-[#09283C] dark:text-white text-[26px] sm:text-[32px]">
+            {lang === "bn"
+              ? "সবচেয়ে বেশি চাওয়া ৪টি সেবা"
+              : "Our 4 Most Wanted Services"}
+          </h2>
+          <p className="text-[#475569] dark:text-[#CBD5E1] text-[15px]">
+            {lang === "bn"
+              ? "CV তৈরি, Bdjobs ও LinkedIn প্রোফাইল আপডেট এবং জাতীয় বিশ্ববিদ্যালয় ভর্তি — তথ্য ও ডকুমেন্টসহ সরাসরি অর্ডার করুন।"
+              : "CV making, Bdjobs and LinkedIn profile updates, and National University admission — order directly with your information and documents."}
+          </p>
+        </div>
+        <HighlightCards variant="home" />
+      </section>
+
+      {/* All Service Categories */}
       <section className="max-w-[1240px] mx-auto px-4 sm:px-6 py-10 sm:py-12">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
           <div>
@@ -271,15 +281,12 @@ export default function HomePage() {
                         <span>{lang === "bn" ? "সেবাটি দেখুন" : "Open Service"}</span>
                       </Link>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openBooking(lang === "bn" ? service.titleBn : service.titleEn)
-                        }
-                        className="inline-flex items-center justify-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] cursor-pointer transition-colors w-full"
+                      <Link
+                        href={`/order?service=${service.id}`}
+                        className="inline-flex items-center justify-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[44px] px-4 rounded-[10px] transition-colors w-full"
                       >
-                        <span>{lang === "bn" ? "সহায়তা নিন" : "Get Help"}</span>
-                      </button>
+                        <span>{lang === "bn" ? "অর্ডার করুন" : "Order now"}</span>
+                      </Link>
                     )}
                   </div>
                 </div>
