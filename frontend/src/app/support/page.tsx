@@ -43,7 +43,7 @@ export default function SupportPage() {
           <div className="bg-[#F5F8FA] border border-[#E2E8F0] rounded-[12px] p-5 flex flex-col gap-3">
             <Phone className="w-6 h-6 text-[#2563EB]" />
             <h2 className="font-bold text-[#09283C] text-[18px]">সরাসরি কল</h2>
-            <p className="text-[#64748B] text-[14px]">সকাল ১০টা – রাত ৮টা</p>
+            <p className="text-[#64748B] text-[14px]">সকাল 10টা – রাত 8টা</p>
             <a
               href="tel:+8801926801880"
               className="inline-flex items-center justify-center gap-2 bg-white border border-[#E2E8F0] text-[#09283C] font-bold text-[14px] min-h-[44px] px-4 rounded-[10px]"

@@ -22,6 +22,7 @@ import {
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { formatDateEnglish, formatDateTimeEnglish } from "@/lib/format-date";
 import { HighlightCards } from "@/components/HighlightCards";
 import { JOB_CIRCULARS } from "@/data/jobs";
 import { isExpired, parseDeadline } from "@/lib/job-search";
@@ -648,7 +649,7 @@ export default function AccountPage() {
                       <p className="text-[#64748B] dark:text-[#94A3B8] text-[13px]">
                         {bn ? "রেফারেন্স" : "Reference"}: {reference}
                         {order.createdAt
-                          ? ` · ${new Date(order.createdAt).toLocaleString(bn ? "bn-BD" : "en-GB")}`
+                          ? ` · ${formatDateTimeEnglish(order.createdAt)}`
                           : ""}
                       </p>
                     </div>
@@ -939,10 +940,7 @@ export default function AccountPage() {
                       {bn ? job.organization : job.organizationEn} ·{" "}
                       {bn ? job.location : job.locationEn}
                       {deadline
-                        ? ` · ${bn ? "শেষ তারিখ" : "Deadline"}: ${deadline.toLocaleDateString(
-                            bn ? "bn-BD" : "en-GB",
-                            { day: "numeric", month: "short", year: "numeric" }
-                          )}`
+                        ? ` · ${bn ? "শেষ তারিখ" : "Deadline"}: ${formatDateEnglish(deadline)}`
                         : ""}
                     </p>
                   </div>

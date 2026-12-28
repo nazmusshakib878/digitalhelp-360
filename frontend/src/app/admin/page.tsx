@@ -20,6 +20,7 @@ import {
   Wallet,
   XCircle,
 } from "lucide-react";
+import { formatDateTimeEnglish } from "@/lib/format-date";
 import {
   isManualOrder,
   manualAccounting,
@@ -104,7 +105,7 @@ const EMPTY_MANUAL_FORM: ManualForm = {
 };
 
 const taka = (n: number) =>
-  `৳${n.toLocaleString("bn-BD", { maximumFractionDigits: 2 })}`;
+  `৳${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 type Tab = "pending" | "in_processing" | "completed";
 
@@ -125,6 +126,7 @@ export default function AdminPanelPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [documentStorage, setDocumentStorage] = useState(true);
+  const [whatsappNotification, setWhatsappNotification] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmOrder, setConfirmOrder] = useState<AdminOrder | null>(null);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -142,6 +144,7 @@ export default function AdminPanelPage() {
     const data = await res.json();
     setStorageUnavailable(data.storage === "unavailable");
     setDocumentStorage(data.documentStorage !== false);
+    setWhatsappNotification(data.whatsappNotification === true);
     setOrders(
       (data.requests || []).map((r: AdminOrder & { status: string }) => ({
         ...r,
@@ -406,7 +409,7 @@ export default function AdminPanelPage() {
             </h3>
             <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
               রেফারেন্স: <span className="font-bold">{reference}</span> ·{" "}
-              {new Date(order.createdAt).toLocaleString("bn-BD")}
+              {formatDateTimeEnglish(order.createdAt)}
             </p>
           </div>
           <span className="flex flex-wrap gap-2">
@@ -459,7 +462,7 @@ export default function AdminPanelPage() {
                     }`}
                   >
                     <CalendarClock className="w-4 h-4" />
-                    ডেলিভারি: {delivery.toLocaleString("bn-BD")}
+                    ডেলিভারি: {formatDateTimeEnglish(delivery)}
                     {overdue ? " — সময় পার হয়ে গেছে!" : ""}
                   </p>
                 );
@@ -944,6 +947,17 @@ export default function AdminPanelPage() {
           SUPABASE_SERVICE_ROLE_KEY সেট করে redeploy করুন।
         </div>
       )}
+      <div
+        className={`rounded-[12px] p-4 text-[14px] font-bold border ${
+          whatsappNotification
+            ? "bg-[#E6F5F2] dark:bg-[#0D3B36] border-[#99E5D6] dark:border-[#14705F] text-[#00695C] dark:text-[#5EEAD4]"
+            : "bg-[#FFFBEB] dark:bg-[#451A03] border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24]"
+        }`}
+      >
+        {whatsappNotification
+          ? "WhatsApp notification chalu ache — notun website order ele sathe sathe apnar WhatsApp-e message jabe."
+          : "WhatsApp notification setup baki ache — CallMeBot API key (CALLMEBOT_API_KEY) Vercel env-e bosale notun order ele sathe sathe apnar WhatsApp-e message jabe. Setup: README dekhen."}
+      </div>
       {!storageUnavailable && !documentStorage && (
         <div className="bg-[#FFFBEB] dark:bg-[#451A03] border border-[#FDE68A] dark:border-[#92400E] text-[#92400E] dark:text-[#FBBF24] rounded-[12px] p-4 text-[14px] font-bold">
           ডকুমেন্ট স্টোরেজ সেট করা নেই — কাস্টমারের ফাইল সার্ভারে আসবে
