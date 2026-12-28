@@ -20,18 +20,14 @@ import {
   Wallet,
   XCircle,
 } from "lucide-react";
-import { SERVICES } from "@/data/services";
 import {
-  dueAmount,
   isManualOrder,
   manualAccounting,
   matchesSourceFilter,
   PAYMENT_METHOD_LABELS_BN,
-  PAYMENT_STATUS_LABELS_BN,
   SOURCE_LABELS_BN,
   type OrderSource,
   type PaymentMethod,
-  type PaymentStatus,
   type SourceFilter,
 } from "@/lib/manual-order";
 import { useApp } from "@/context/AppContext";
@@ -86,12 +82,9 @@ type AdminOrder = {
 type ManualForm = {
   source: string;
   name: string;
-  phone: string;
   whatsapp: string;
-  serviceId: string;
   service: string;
   totalAmount: string;
-  advancePaid: string;
   paymentMethod: string;
   deliveryAt: string;
   status: string;
@@ -101,12 +94,9 @@ type ManualForm = {
 const EMPTY_MANUAL_FORM: ManualForm = {
   source: "facebook",
   name: "",
-  phone: "",
   whatsapp: "",
-  serviceId: "cv-resume",
   service: "",
   totalAmount: "",
-  advancePaid: "",
   paymentMethod: "bkash",
   deliveryAt: "",
   status: "in_processing",
@@ -215,12 +205,10 @@ export default function AdminPanelPage() {
       setManualForm({
         source: order.source || "facebook",
         name: order.name,
-        phone: order.phone || "",
-        whatsapp: order.whatsapp || "",
-        serviceId: order.serviceId || "custom",
+        // Legacy manual orders may only have a mobile number.
+        whatsapp: order.whatsapp || order.phone || "",
         service: order.service,
         totalAmount: String(order.totalAmount ?? ""),
-        advancePaid: String(order.advancePaid ?? ""),
         paymentMethod: order.paymentMethod || "bkash",
         deliveryAt: order.deliveryAt
           ? new Date(order.deliveryAt).toISOString().slice(0, 16)
@@ -236,18 +224,12 @@ export default function AdminPanelPage() {
   };
 
   const submitManualForm = async () => {
-    const serviceTitle =
-      manualForm.serviceId === "custom"
-        ? manualForm.service.trim()
-        : SERVICES.find((s) => s.id === manualForm.serviceId)?.titleBn ||
-          manualForm.service.trim();
     setSavingManual(true);
     try {
       const payload = {
         ...manualForm,
-        service: serviceTitle,
+        service: manualForm.service.trim(),
         totalAmount: Number(manualForm.totalAmount || 0),
-        advancePaid: Number(manualForm.advancePaid || 0),
       };
       const res = editingOrder
         ? await fetch(`/api/requests/${editingOrder.id}`, {
@@ -453,19 +435,11 @@ export default function AdminPanelPage() {
               <span>
                 মোট: <strong>{taka(order.totalAmount ?? 0)}</strong>
               </span>
-              <span>
-                অগ্রিম পাওয়া: <strong>{taka(order.advancePaid ?? 0)}</strong>
-              </span>
-              <span className={dueAmount(order) > 0 ? "text-[#DC2626] dark:text-[#FCA5A5]" : "text-[#16A34A] dark:text-[#86EFAC]"}>
-                বাকি: <strong>{taka(dueAmount(order))}</strong>
-              </span>
-              {order.paymentStatus && (
+              {order.paymentMethod && (
                 <span>
-                  {PAYMENT_STATUS_LABELS_BN[order.paymentStatus as PaymentStatus] ??
-                    order.paymentStatus}
-                  {order.paymentMethod
-                    ? ` · ${PAYMENT_METHOD_LABELS_BN[order.paymentMethod as PaymentMethod] ?? order.paymentMethod}`
-                    : ""}
+                  পেমেন্ট মাধ্যম:{" "}
+                  {PAYMENT_METHOD_LABELS_BN[order.paymentMethod as PaymentMethod] ??
+                    order.paymentMethod}
                 </span>
               )}
             </div>
@@ -495,7 +469,7 @@ export default function AdminPanelPage() {
 
         <div className="flex flex-wrap items-center gap-2.5 text-[14px]">
           <span className="font-bold text-[#09283C] dark:text-white">{order.name}</span>
-          {order.phone && (
+          {!isManualOrder(order) && order.phone && (
             <a
               href={`tel:+88${order.phone}`}
               className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
@@ -504,7 +478,8 @@ export default function AdminPanelPage() {
               মোবাইল: {order.phone}
             </a>
           )}
-          {order.whatsapp && order.whatsapp !== order.phone && (
+          {order.whatsapp &&
+            (isManualOrder(order) || order.whatsapp !== order.phone) && (
             <span className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]">
               <MessageCircle className="w-3.5 h-3.5" />
               WhatsApp: {order.whatsapp}
@@ -791,12 +766,11 @@ export default function AdminPanelPage() {
           <Wallet className="w-5 h-5" />
           Facebook / Manual আলাদা হিসাব ({accounting.count}টি কাজ)
         </h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
             { label: "মোট কাজের টাকা", value: accounting.totalAmount },
-            { label: "অগ্রিম পাওয়া", value: accounting.advancePaid },
-            { label: "বাকি (Due)", value: accounting.due },
             { label: "সম্পন্ন কাজের আয়", value: accounting.completedIncome },
+            { label: "বাকি কাজের টাকা", value: accounting.pendingAmount },
           ].map((item) => (
             <div
               key={item.label}
@@ -855,16 +829,6 @@ export default function AdminPanelPage() {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">মোবাইল নম্বর</span>
-              <input
-                value={manualForm.phone}
-                onChange={(e) => setManualForm({ ...manualForm, phone: e.target.value })}
-                placeholder="01XXXXXXXXX"
-                inputMode="tel"
-                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
               <span className="font-bold text-[13px] text-[#09283C] dark:text-white">WhatsApp নম্বর</span>
               <input
                 value={manualForm.whatsapp}
@@ -876,31 +840,15 @@ export default function AdminPanelPage() {
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="font-bold text-[13px] text-[#09283C] dark:text-white">কাজ / সেবা *</span>
-              <select
-                value={manualForm.serviceId}
-                onChange={(e) => setManualForm({ ...manualForm, serviceId: e.target.value })}
+              <input
+                required
+                value={manualForm.service}
+                onChange={(e) => setManualForm({ ...manualForm, service: e.target.value })}
+                placeholder="যেমন: CV বানানো / Bdjobs আপডেট / NU আবেদন"
+                maxLength={200}
                 className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
-              >
-                {SERVICES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.titleBn}
-                  </option>
-                ))}
-                <option value="custom">অন্য কাজ (নিজে লিখুন)</option>
-              </select>
+              />
             </label>
-            {manualForm.serviceId === "custom" && (
-              <label className="flex flex-col gap-1.5">
-                <span className="font-bold text-[13px] text-[#09283C] dark:text-white">কাজের নাম *</span>
-                <input
-                  required
-                  value={manualForm.service}
-                  onChange={(e) => setManualForm({ ...manualForm, service: e.target.value })}
-                  placeholder="যেমন: Facebook পেজ সেটআপ"
-                  className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
-                />
-              </label>
-            )}
             <label className="flex flex-col gap-1.5">
               <span className="font-bold text-[13px] text-[#09283C] dark:text-white">মোট টাকা (৳) *</span>
               <input
@@ -910,18 +858,6 @@ export default function AdminPanelPage() {
                 value={manualForm.totalAmount}
                 onChange={(e) => setManualForm({ ...manualForm, totalAmount: e.target.value })}
                 placeholder="যেমন: 500"
-                inputMode="numeric"
-                className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="font-bold text-[13px] text-[#09283C] dark:text-white">অগ্রিম পাওয়া (৳)</span>
-              <input
-                type="number"
-                min="0"
-                value={manualForm.advancePaid}
-                onChange={(e) => setManualForm({ ...manualForm, advancePaid: e.target.value })}
-                placeholder="যেমন: 200"
                 inputMode="numeric"
                 className="border border-[#E2E8F0] dark:border-[#23415C] rounded-[10px] min-h-[46px] px-3 text-[15px] bg-white dark:bg-[#0B1924] text-[#09283C] dark:text-white"
               />
@@ -973,17 +909,6 @@ export default function AdminPanelPage() {
               />
             </label>
           </div>
-          <p className="text-[14px] font-bold text-[#09283C] dark:text-white">
-            বাকি থাকবে:{" "}
-            <span className="text-[#DC2626] dark:text-[#FCA5A5]">
-              {taka(
-                dueAmount({
-                  totalAmount: Number(manualForm.totalAmount || 0),
-                  advancePaid: Number(manualForm.advancePaid || 0),
-                })
-              )}
-            </span>
-          </p>
           <div className="flex flex-wrap gap-2.5">
             <button
               type="submit"

@@ -1,11 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  dueAmount,
   isManualOrder,
   manualAccounting,
   matchesSourceFilter,
-  paymentStatusFor,
   validateManualOrderPayload,
 } from "../src/lib/manual-order.ts";
 import { validateOrderPayload } from "../src/lib/order.ts";
@@ -15,66 +13,71 @@ const KNOWN = ["cv-resume", "bdjobs-account", "nu-admission"];
 const validBody = {
   source: "facebook",
   name: "Test Customer",
-  phone: "01712345678",
-  serviceId: "cv-resume",
-  service: "প্রফেশনাল সিভি ও রেজুমে",
+  whatsapp: "01712345678",
+  service: "CV বানানো",
   totalAmount: 500,
-  advancePaid: 200,
   paymentMethod: "bkash",
   deliveryAt: "2027-01-05T18:00",
   status: "in_processing",
   note: "Facebook theke order",
 };
 
-test("valid facebook manual order passes with due + payment status", () => {
-  const result = validateManualOrderPayload(validBody, KNOWN);
+test("valid facebook manual order passes with free-text work", () => {
+  const result = validateManualOrderPayload(validBody);
   assert.equal(result.ok, true);
   if (result.ok) {
     assert.equal(result.value.source, "facebook");
-    assert.equal(result.value.paymentStatus, "partial");
-    assert.equal(dueAmount(result.value), 300);
+    assert.equal(result.value.serviceTitle, "CV বানানো");
+    assert.equal(result.value.whatsapp, "01712345678");
+    assert.equal(result.value.totalAmount, 500);
+  }
+});
+
+test("legacy mobile/advance/serviceId fields are ignored", () => {
+  const result = validateManualOrderPayload({
+    ...validBody,
+    phone: "01812345678",
+    advancePaid: 9999,
+    serviceId: "cv-resume",
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal("phone" in result.value, false);
+    assert.equal("advancePaid" in result.value, false);
+    assert.equal("serviceId" in result.value, false);
+    // Confirm WhatsApp uses the WhatsApp field only, not legacy mobile.
     assert.equal(result.value.whatsapp, "01712345678");
   }
 });
 
-test("advance greater than total is blocked", () => {
-  const result = validateManualOrderPayload(
-    { ...validBody, totalAmount: 300, advancePaid: 500 },
-    KNOWN
+test("delivery date, work text and total amount are required", () => {
+  assert.equal(
+    validateManualOrderPayload({ ...validBody, deliveryAt: "" }).ok,
+    false
   );
-  assert.equal(result.ok, false);
+  assert.equal(
+    validateManualOrderPayload({ ...validBody, service: "" }).ok,
+    false
+  );
+  assert.equal(
+    validateManualOrderPayload({ ...validBody, service: "x".repeat(201) }).ok,
+    false
+  );
+  assert.equal(
+    validateManualOrderPayload({ ...validBody, totalAmount: -5 }).ok,
+    false
+  );
 });
 
-test("delivery date is required and phone must be valid BD if given", () => {
+test("whatsapp optional but must be valid BD if given", () => {
   assert.equal(
-    validateManualOrderPayload({ ...validBody, deliveryAt: "" }, KNOWN).ok,
-    false
-  );
-  assert.equal(
-    validateManualOrderPayload({ ...validBody, phone: "abc" }, KNOWN).ok,
-    false
-  );
-  // Phone optional for Facebook customers.
-  assert.equal(
-    validateManualOrderPayload({ ...validBody, phone: "" }, KNOWN).ok,
+    validateManualOrderPayload({ ...validBody, whatsapp: "" }).ok,
     true
   );
-});
-
-test("custom service text is allowed", () => {
-  const result = validateManualOrderPayload(
-    { ...validBody, serviceId: "custom", service: "Custom kaj" },
-    KNOWN
+  assert.equal(
+    validateManualOrderPayload({ ...validBody, whatsapp: "abc" }).ok,
+    false
   );
-  assert.equal(result.ok, true);
-  if (result.ok) assert.equal(result.value.serviceId, "");
-});
-
-test("payment status derives from amounts", () => {
-  assert.equal(paymentStatusFor(500, 500), "paid");
-  assert.equal(paymentStatusFor(500, 100), "partial");
-  assert.equal(paymentStatusFor(500, 0), "unpaid");
-  assert.equal(dueAmount({ totalAmount: 500, advancePaid: 700 }), 0);
 });
 
 test("source filter separates website vs manual orders", () => {
@@ -90,18 +93,18 @@ test("source filter separates website vs manual orders", () => {
 
 test("manual accounting counts only manual, non-cancelled orders", () => {
   const summary = manualAccounting([
-    { source: "facebook", status: "in_processing", totalAmount: 500, advancePaid: 200 },
-    { source: "whatsapp", status: "completed", totalAmount: 1000, advancePaid: 1000 },
-    { source: "facebook", status: "cancelled", totalAmount: 9999, advancePaid: 9999 },
-    { source: "website", status: "completed", totalAmount: 7777, advancePaid: 7777 },
-    { status: "pending", totalAmount: 5555, advancePaid: 5555 },
+    { source: "facebook", status: "in_processing", totalAmount: 500 },
+    { source: "whatsapp", status: "completed", totalAmount: 1000 },
+    { source: "facebook", status: "pending", totalAmount: 300 },
+    { source: "facebook", status: "cancelled", totalAmount: 9999 },
+    { source: "website", status: "completed", totalAmount: 7777 },
+    { status: "pending", totalAmount: 5555 },
   ]);
   assert.deepEqual(summary, {
-    count: 2,
-    totalAmount: 1500,
-    advancePaid: 1200,
-    due: 300,
+    count: 3,
+    totalAmount: 1800,
     completedIncome: 1000,
+    pendingAmount: 800,
   });
 });
 
