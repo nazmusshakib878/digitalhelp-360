@@ -39,7 +39,7 @@ export function SiteFooter() {
               {lang === "bn" ? "সকল সেবা" : "All Services"}
             </Link>
             <Link href="/jobs" className="text-[#CBD5E1] hover:text-white text-[14px]">
-              {lang === "bn" ? "চাকরি খুঁজুন" : "Find Jobs"}
+              {lang === "bn" ? "চাকরির সার্কুলার" : "Job Circular"}
             </Link>
             <Link href="/bank-jobs" className="text-[#CBD5E1] hover:text-white text-[14px]">
               {lang === "bn" ? "ব্যাংক চাকরি" : "Bank Jobs"}

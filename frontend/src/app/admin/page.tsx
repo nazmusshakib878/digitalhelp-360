@@ -16,7 +16,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { confirmMessageBn, FIELD_LABELS_BN } from "@/lib/order";
+import {
+  confirmMessageBn,
+  customerWhatsAppLink,
+  customerWhatsAppNumber,
+  FIELD_LABELS_BN,
+} from "@/lib/order";
 import {
   normalizeRequestStatus,
   REQUEST_STATUS_LABELS_BN,
@@ -61,10 +66,6 @@ const TABS: { id: Tab; labelBn: string; emptyBn: string }[] = [
   { id: "completed", labelBn: "সম্পন্ন", emptyBn: "এখনো কোনো অর্ডার সম্পন্ন হয়নি।" },
 ];
 
-function waNumber(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return digits.startsWith("880") ? digits : `88${digits}`;
-}
 
 export default function AdminPanelPage() {
   const { showToast } = useApp();
@@ -271,19 +272,36 @@ export default function AdminPanelPage() {
             className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
           >
             <Phone className="w-3.5 h-3.5" />
-            {order.phone}
+            মোবাইল: {order.phone}
           </a>
-          <a
-            href={`https://wa.me/${waNumber(order.whatsapp || order.phone)}?text=${encodeURIComponent(
+          {order.whatsapp && order.whatsapp !== order.phone && (
+            <span className="inline-flex items-center gap-1.5 bg-[#F5F8FA] dark:bg-[#0B1924] border border-[#E2E8F0] dark:border-[#23415C] text-[#09283C] dark:text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]">
+              <MessageCircle className="w-3.5 h-3.5" />
+              WhatsApp: {order.whatsapp}
+            </span>
+          )}
+          {(() => {
+            const customerNumber = customerWhatsAppNumber(order);
+            const link = customerWhatsAppLink(
+              order,
               `আসসালামু আলাইকুম ${order.name}, Digital Help 360 থেকে বলছি। আপনার “${order.service}” অর্ডার (রেফারেন্স: ${reference}) সম্পর্কে বলছি।`
-            )}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
-          >
-            <MessageCircle className="w-3.5 h-3.5" />
-            WhatsApp
-          </a>
+            );
+            return link && customerNumber ? (
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[13px] min-h-[38px] px-3 rounded-[8px]"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                কাস্টমারকে WhatsApp করুন ({customerNumber})
+              </a>
+            ) : (
+              <span className="text-[#DC2626] dark:text-[#FCA5A5] font-bold text-[13px]">
+                কাস্টমারের সঠিক WhatsApp নম্বর নাই — মেসেজ কপি করে পাঠান
+              </span>
+            );
+          })()}
           {order.email && (
             <span className="text-[#64748B] dark:text-[#94A3B8]">{order.email}</span>
           )}
@@ -531,15 +549,25 @@ export default function AdminPanelPage() {
             {confirmMessage}
           </p>
           <div className="flex flex-wrap gap-2.5">
-            <a
-              href={`https://wa.me/${waNumber(confirmOrder.whatsapp || confirmOrder.phone)}?text=${encodeURIComponent(confirmMessage)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[46px] px-5 rounded-[10px]"
-            >
-              <MessageCircle className="w-4 h-4" />
-              WhatsApp-এ কনফার্ম পাঠান
-            </a>
+            {(() => {
+              const customerNumber = customerWhatsAppNumber(confirmOrder);
+              const link = customerWhatsAppLink(confirmOrder, confirmMessage);
+              return link && customerNumber ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 bg-[#008A78] hover:bg-[#007364] text-white font-bold text-[14px] min-h-[46px] px-5 rounded-[10px]"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  কাস্টমারকে WhatsApp কনফার্ম পাঠান ({customerNumber})
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-2 bg-[#FEF2F2] dark:bg-[#450A0A] text-[#DC2626] dark:text-[#FCA5A5] font-bold text-[14px] min-h-[46px] px-4 rounded-[10px]">
+                  কাস্টমারের সঠিক WhatsApp নম্বর নাই — মেসেজ কপি করে পাঠান
+                </span>
+              );
+            })()}
             <button
               type="button"
               onClick={async () => {
