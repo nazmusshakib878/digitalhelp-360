@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   confirmMessageBn,
+  customerWhatsAppLink,
+  customerWhatsAppNumber,
   fieldsForService,
   HIGHLIGHT_SERVICE_IDS,
   makeOrderReference,
@@ -159,4 +161,35 @@ test("orderWhatsAppMessageBn carries the full order to the owner number", async 
   assert.ok(link.startsWith(`https://wa.me/${SUPPORT_WHATSAPP}?text=`));
   assert.equal(SUPPORT_WHATSAPP, "8801926801880");
   assert.ok(decodeURIComponent(link.split("text=")[1]).includes("DH360-2612-TEST01"));
+});
+
+test("customer WhatsApp confirm goes to the customer, never the owner", () => {
+  const msg = "confirm";
+  // WhatsApp field wins over mobile field.
+  assert.equal(
+    customerWhatsAppNumber({ phone: "01812345678", whatsapp: "01712345678" }),
+    "01712345678"
+  );
+  assert.ok(
+    customerWhatsAppLink(
+      { phone: "01812345678", whatsapp: "01712345678" },
+      msg
+    )?.startsWith("https://wa.me/8801712345678?text=")
+  );
+  // Only mobile field.
+  assert.ok(
+    customerWhatsAppLink({ phone: "01812345678" }, msg)?.startsWith(
+      "https://wa.me/8801812345678?text="
+    )
+  );
+  // +880 / 880 / 01 formats all normalize to the same customer number.
+  for (const raw of ["+8801712345678", "8801712345678", "01712345678"]) {
+    assert.equal(customerWhatsAppNumber({ phone: raw }), "01712345678");
+  }
+  // Invalid or missing customer number: no link, and never the owner number.
+  assert.equal(customerWhatsAppNumber({ phone: "999", whatsapp: "abc" }), null);
+  assert.equal(customerWhatsAppLink({ phone: "999" }, msg), null);
+  assert.equal(customerWhatsAppLink({}, msg), null);
+  const link = customerWhatsAppLink({ phone: "01712345678" }, msg);
+  assert.ok(link && !link.includes("8801926801880"));
 });

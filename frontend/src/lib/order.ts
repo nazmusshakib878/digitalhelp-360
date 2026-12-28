@@ -271,6 +271,33 @@ export function whatsappLink(message: string, number = SUPPORT_WHATSAPP) {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
+/**
+ * The CUSTOMER's WhatsApp number for admin confirm/status messages:
+ * the order's WhatsApp field if present, else its mobile field,
+ * normalized to 01XXXXXXXXX. Returns null when missing/invalid.
+ * NEVER falls back to the owner's support number — a confirm message
+ * must go to whoever placed the order, not to the business.
+ */
+export function customerWhatsAppNumber(order: {
+  phone?: string;
+  whatsapp?: string;
+}): string | null {
+  return (
+    normalizeBdPhone(order.whatsapp ?? "") ??
+    normalizeBdPhone(order.phone ?? "")
+  );
+}
+
+/** wa.me link to the customer, or null when their number is invalid. */
+export function customerWhatsAppLink(
+  order: { phone?: string; whatsapp?: string },
+  message: string
+): string | null {
+  const number = customerWhatsAppNumber(order);
+  if (!number) return null;
+  return `https://wa.me/88${number}?text=${encodeURIComponent(message)}`;
+}
+
 export type WhatsAppOrderDetails = {
   reference?: string;
   service: string;
